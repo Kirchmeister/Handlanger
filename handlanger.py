@@ -1,4 +1,4 @@
-"""Handlanger 0.1.0 — desktop SSH client."""
+"""Handlanger 0.1.1 — desktop SSH client."""
 
 import asyncio
 import json
@@ -223,7 +223,7 @@ class Terminal(QWidget):
         self.update()
 
     def send(self, data):
-        if not self.proc:
+        if not data or not self.proc:
             return
         while self.screen.history.bottom:
             self.screen.next_page()
@@ -259,7 +259,20 @@ class Terminal(QWidget):
 
     def keyPressEvent(self, e):
         key, mod = e.key(), e.modifiers()
-        if mod & CTRL and key == K.Key_C and self.selection and not mod & SHIFT:
+        if key in (K.Key_Control, K.Key_Shift, K.Key_Alt, K.Key_Meta, K.Key_AltGr):
+            return
+        if mod & CTRL and key == K.Key_C:
+            if mod & SHIFT:
+                self.send(chr(3))
+                return
+            if not self.selection:
+                self.win.notice(
+                    tr(
+                        "Nichts markiert · Abbruch mit Strg+Umschalt+C",
+                        "No selection · Interrupt with Ctrl+Shift+C",
+                    )
+                )
+                return
             a, b = sorted(self.selection)
             n = self.screen.columns
             lines = self.screen.display
@@ -391,7 +404,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.1.0")
+        self.setWindowTitle("Handlanger  •  0.1.1")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -401,7 +414,7 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.1.0"),
+            QLabel("0.1.1"),
             None,
             button("☼", self.theme),
             button(tr("Einstellungen", "Settings"), self.settings),

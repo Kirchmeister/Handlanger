@@ -1,6 +1,6 @@
 [English](README.md) · [Deutsch](README-de.md)
 
-# Handlanger 0.1.0 · Windows-Vorschau
+# Handlanger 0.1.1 · Windows-Vorschau
 
 SSH für den Desktop mit bis zu zehn Sitzungen. Du prüfst Skripte selbst und kannst Text oder ein Bild des aktuellen Terminals kopieren. Es gibt keine KI-Anbindung.
 

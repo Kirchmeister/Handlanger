@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import asyncssh
 from PySide6.QtWidgets import QApplication, QInputDialog
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QPoint
 from PySide6.QtTest import QTest
 from qasync import QEventLoop
 import handlanger as h
@@ -61,6 +61,30 @@ async def test():
         await asyncio.sleep(0.3)
         assert "received: hello" in "".join(t.screen.display)
         assert "test-only" not in w.path.read_text()
+        start = QPoint(11, 10)
+        end = QPoint(11 + 4 * t.cw, 10)
+        QTest.mousePress(t, Qt.LeftButton, pos=start)
+        QTest.mouseMove(t, end)
+        QTest.mouseRelease(t, Qt.LeftButton, pos=end)
+        assert t.selection
+        writes = []
+        send = t.send
+
+        def record(data):
+            writes.append(data)
+            send(data)
+
+        t.send = record
+        QTest.keyClick(t, Qt.Key_C, Qt.ControlModifier)
+        assert not writes, writes
+        assert QApplication.clipboard().text() == "Ready"
+        t.selection = None
+        QTest.keyClick(t, Qt.Key_C, Qt.ControlModifier)
+        assert not writes
+        t.send = writes.append
+        QTest.keyClick(t, Qt.Key_C, Qt.ControlModifier | Qt.ShiftModifier)
+        assert writes == [chr(3)], writes
+        t.send = send
         w.shot()
         assert QApplication.clipboard().image().width() >= t.width()
         w.clear()
