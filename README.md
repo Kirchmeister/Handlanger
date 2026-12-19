@@ -1,6 +1,6 @@
 [English](README.md) · [Deutsch](README-de.md)
 
-# Handlanger 0.1.1 · Windows preview
+# Handlanger 0.1.2 · Windows preview
 
 A desktop SSH client for people who want to run commands themselves. Open up to ten sessions, review scripts and copy text or a screenshot of the current terminal. There is no AI integration.
 

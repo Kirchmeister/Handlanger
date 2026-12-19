@@ -4,4 +4,4 @@ cd /d "%~dp0"
 py -3.12 -m venv .buildenv || exit /b 1
 .buildenv\Scripts\python.exe -m pip install -r requirements.txt "pyinstaller>=6.15,<7" || exit /b 1
 .buildenv\Scripts\python.exe test_app.py || exit /b 1
-.buildenv\Scripts\python.exe -m PyInstaller --clean --noconfirm --windowed --onedir --name Handlanger --hidden-import PySide6.QtCore --hidden-import PySide6.QtGui --hidden-import PySide6.QtWidgets handlanger.py || exit /b 1
+.buildenv\Scripts\python.exe -m PyInstaller --clean --noconfirm --windowed --onedir --collect-all bcrypt --name Handlanger --hidden-import PySide6.QtCore --hidden-import PySide6.QtGui --hidden-import PySide6.QtWidgets handlanger.py || exit /b 1

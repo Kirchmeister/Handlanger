@@ -25,8 +25,19 @@ async def shell(process):
 
 async def test():
     with tempfile.TemporaryDirectory() as tmp:
+        key = asyncssh.generate_private_key("ssh-ed25519")
+        path = Path(tmp) / "id_ed25519"
+        key.write_private_key(path, "openssh", passphrase="test-only")
+
+        class KeyServer(Server):
+            def public_key_auth_supported(self):
+                return True
+
+            def validate_public_key(self, user, public):
+                return user == "keyuser" and public == key.convert_to_public()
+
         listener = await asyncssh.create_server(
-            Server,
+            KeyServer,
             "127.0.0.1",
             0,
             server_host_keys=[asyncssh.generate_private_key("ssh-ed25519")],
@@ -102,6 +113,19 @@ async def test():
             assert "SHA256" in str(exc)
         else:
             raise AssertionError
+        w.cfg["pins"].clear()
+        w.open(dict(p, user="keyuser", key=str(path)))
+        second = w.tabs.currentWidget()
+        for _ in range(100):
+            if second.task.done() or "Ready" in "".join(second.screen.display):
+                break
+            await asyncio.sleep(.05)
+        if second.task.done():
+            await second.task
+        assert "Ready" in "".join(second.screen.display)
+        assert not t.task.done()
+        print("Encrypted Ed25519 login in second tab passed")
+        w.close_tab(1)
         w.close_tab(0)
         await asyncio.sleep(0.1)
         listener.close()

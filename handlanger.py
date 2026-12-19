@@ -1,4 +1,4 @@
-"""Handlanger 0.1.1 — desktop SSH client."""
+"""Handlanger 0.1.2 — desktop SSH client."""
 
 import asyncio
 import json
@@ -404,7 +404,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.1.1")
+        self.setWindowTitle("Handlanger  •  0.1.2")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -414,7 +414,7 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.1.1"),
+            QLabel("0.1.2"),
             None,
             button("☼", self.theme),
             button(tr("Einstellungen", "Settings"), self.settings),
