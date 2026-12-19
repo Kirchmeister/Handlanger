@@ -2,4 +2,4 @@
 
 # Planned work
 
-Guarded SFTP transfers, compatibility improvements, Linux packaging. Full-screen tools, Unicode width and special keys need further testing.
+0.6 · Generate profile instructions for manual use in AI chats. Further terminal testing and Linux packaging are planned.

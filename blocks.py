@@ -15,9 +15,10 @@ class Block:
     output: str | None = ""
     state: str = "pending"
     clipped: bool = False
+    protected: bool = False
 
     def append(self, data):
-        if self.output is not None:
+        if self.output is not None and not self.protected:
             room = LIMIT - len(self.output)
             self.clipped |= len(data) > room
             self.output += data[:room]
@@ -134,6 +135,6 @@ class History:
                     )
                 self.active.state = "live"
             else:
-                self.active.state = state
+                self.active.state = "stopped" if self.active.protected else state
                 self.active = None
         return "".join(visible) + data

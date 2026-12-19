@@ -39,3 +39,24 @@ Use ? to browse 13 tips. Next shows the steps for each tip. Uncheck Show tips at
 Hover over a command to view its text. Green means success, blue means running, orange means capture stopped and red indicates an error. Exit shows the return code.
 
 The preview appears after about 0.4 seconds. Right-click a command to scroll its full text. The footer and tip window show the full GitHub address for the guide in the current language.
+
+## Protected paste
+
+Recognized password prompts show a lock. Press **Ctrl+Shift+P** for other hidden inputs. A blue cursor flash and a timestamp confirm a paste locally. The time stays until Enter. Pasting twice requires confirmation. This does not confirm server acceptance. Further output in the current block is excluded from capture after protected input. **Clear clipboard** removes only the current Handlanger copy.
+
+## SSH keys
+
+1. Choose **Keys → Generate**. Pick a new name and preferably a passphrase. The Ed25519 pair is stored under %USERPROFILE%\.ssh. The list shows public fingerprints and associated profiles.
+2. Keep the existing session open. Select the key, choose **Install public key** and check the account, server and fingerprint. Only the public part is appended to .ssh/authorized_keys via SFTP. The SFTP starting directory must be the account home.
+3. **Test in new tab** tries key-only authentication. For servers requiring additional MFA, duplicate the profile and select the key there instead. After success use the profile pencil to select the private key without .pub. Testing leaves saved profiles unchanged.
+
+## Transfer single files
+
+In **Settings** choose dedicated local **@UPLOAD** and **@DOWNLOAD** folders. Connect, choose **Upload** or **Download** and verify both paths. Use … to list upload files. End a remote destination directory with /. Leave the download name empty to keep the server filename. Replacement requires separate approval. The footer shows bytes transferred and a cancel button.
+
+Alternatively paste one line at a time with **Ctrl+Shift+V** and click **Execute** to open the transfer dialog. These are local directives. Never type them into the shell. Use double quotes around names with spaces.
+
+- `@upload @UPLOAD/update.zip @HOME/`
+- `@download @HOME/update.zip @DOWNLOAD/copy.zip`
+
+@HOME denotes the SFTP starting directory and @TEMP denotes server /tmp. Local subdirectories are excluded. The server must support SFTP.

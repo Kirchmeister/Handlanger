@@ -51,6 +51,7 @@ async def test():
             0,
             server_host_keys=[asyncssh.generate_private_key("ssh-ed25519")],
             process_factory=shell,
+            sftp_factory=lambda chan: asyncssh.SFTPServer(chan, chroot=tmp),
         )
         w = h.Window(Path(tmp) / "config.json")
         p = dict(
@@ -104,6 +105,49 @@ async def test():
         t.send = writes.append
         QTest.keyClick(t, Qt.Key_C, Qt.ControlModifier | Qt.ShiftModifier)
         assert writes == [chr(3)], writes
+        t.history.begin("example")
+        marker = t.history.prefix
+        t.receive(marker + "B\x1f\r\n[sudo] password for pi: ")
+        assert t.locked
+        QApplication.clipboard().setText("dummy-secret")
+        QTest.keyClick(t, Qt.Key_V, Qt.ControlModifier)
+        assert t.stamp and "🔒" in w.protection.text()
+        h.ask = lambda *_: False
+        QTest.keyClick(t, Qt.Key_V, Qt.ControlModifier)
+        assert writes.count("dummy-secret") == 1
+        h.ask = lambda *_: True
+        QTest.keyClick(t, Qt.Key_Return)
+        assert not t.stamp
+        t.receive("dummy-secret" + marker + "0\x1f\r\nReady $ ")
+        assert "dummy-secret" not in t.history.items[0].text()
+        t.history.clear()
+        QTest.keyClick(t, Qt.Key_P, Qt.ControlModifier | Qt.ShiftModifier)
+        assert t.locked and writes[-1] == "dummy-secret"
+        QTest.keyClick(t, Qt.Key_Return)
+        assert not t.locked
+        print(
+            "Protected input, paste timestamp, duplicate prompt and block suppression passed"
+        )
+        folder = Path(tmp) / "transfer"
+        folder.mkdir()
+        (folder / "sample").write_bytes(b"demo")
+        w.cfg.update(upload=str(folder), download=str(folder))
+        for args in [(True, "sample", "@HOME/"), (False, "received", "@HOME/sample")]:
+            h.QTimer.singleShot(60, lambda: app.activeModalWidget().accept())
+            started = asyncio.get_running_loop().create_future()
+
+            def launch():
+                w.transfer(*args)
+                started.set_result(True)
+
+            h.QTimer.singleShot(0, launch)
+            await asyncio.wait_for(started, 5)
+            assert w.job
+            await w.job
+            await asyncio.sleep(0.05)
+            assert w.job is None
+        assert (folder / "received").read_bytes() == b"demo"
+        print("SFTP GUI on existing SSH session passed")
         t.send = send
         w.shot()
         assert QApplication.clipboard().image().width() >= t.width()
@@ -123,7 +167,7 @@ async def test():
         else:
             raise AssertionError
         w.cfg["pins"].clear()
-        w.open(dict(p, user="keyuser", key=str(path)))
+        w.open(dict(p, user="keyuser", key=str(path), test_key=True))
         second = w.tabs.currentWidget()
         for _ in range(100):
             if second.task.done() or "Ready" in "".join(second.screen.display):
@@ -137,6 +181,7 @@ async def test():
         w.split(2, Qt.Horizontal)
         await asyncio.sleep(0.1)
         assert t.isVisible() and second.isVisible()
+        w.activateWindow()
         t.setFocus()
         await asyncio.sleep(0.1)
         assert w.tabs.currentWidget() is t

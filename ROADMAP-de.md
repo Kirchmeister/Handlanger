@@ -1,5 +1,5 @@
 [English](ROADMAP.md) · [Deutsch](ROADMAP-de.md)
 
-# Geplant
+# Ausblick
 
-SFTP mit Verzeichnisgrenzen, bessere Kompatibilität und Linux-Paket. Vollbildprogramme, Unicode-Zeichenbreite und Sondertasten benötigen weitere Tests.
+0.6 · Profiltext für KI-Chats zum manuellen Kopieren. Später folgen weitere Terminaltests und ein Linux-Paket.

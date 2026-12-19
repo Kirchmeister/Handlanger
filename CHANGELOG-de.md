@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.5.0 (0.4.0 + 0.5.0)
+
+Geschützte Eingabe mit Strg+Umschalt+P, Schloss, Uhrzeit und sofortiges Leeren der eigenen Zwischenablage. Ed25519-Schlüssel erzeugen, öffentliche Schlüssel installieren und im zweiten Tab testen. Einzeldateien per SFTP mit Ordnergrenzen, Fortschritt, Abbruch und Rückfrage vor dem Ersetzen übertragen.
+
 # 0.3.6
 
 Das Windows-Paket enthält die dynamisch geladenen AsyncSSH-Module. Vor dem Hochladen startet der Build die fertige EXE und prüft das Hauptfenster.

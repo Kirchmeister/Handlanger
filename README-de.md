@@ -1,6 +1,6 @@
 [English](README.md) · [Deutsch](README-de.md)
 
-# Handlanger 0.3.6 · Windows-Vorschau
+# Handlanger 0.5.0 · Windows-Vorschau
 
 SSH für den Desktop mit bis zu zehn Sitzungen. Du prüfst Skripte selbst und kannst Text oder ein Bild des aktuellen Terminals kopieren. Es gibt keine KI-Anbindung.
 
@@ -8,3 +8,5 @@ SSH für den Desktop mit bis zu zehn Sitzungen. Du prüfst Skripte selbst und ka
 
 Entpacke das Quellpaket und starte **Start-Windows.cmd** mit installiertem Python 3.12. Bei einem fertigen Windows-Build entpackst du den gesamten Ordner und startest **Handlanger.exe**. Die Terminalemulation ist noch eingeschränkt. Probiere sie zuerst mit einem Testserver aus.
 Mit Strg+Umschalt+V kannst du am Bash-Prompt einen Befehl prüfen und erfassen. Zeige bis zu vier Sitzungen gleichzeitig an und kopiere ihre laufenden Ausgaben getrennt.
+
+Geschützte Eingabe mit Strg+Umschalt+P, Schloss, Uhrzeit und sofortiges Leeren der eigenen Zwischenablage. Ed25519-Schlüssel erzeugen, öffentliche Schlüssel installieren und im zweiten Tab testen. Einzeldateien per SFTP mit Ordnergrenzen, Fortschritt, Abbruch und Rückfrage vor dem Ersetzen übertragen.

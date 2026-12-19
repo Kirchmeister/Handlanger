@@ -1,6 +1,9 @@
-"""Handlanger 0.3.6 — desktop SSH client."""
+"""Handlanger 0.5.0 — desktop SSH client."""
 
 import asyncio
+import operations as ops
+import re
+from datetime import datetime
 from PySide6.QtCore import QPoint
 import tips_de, tips_en
 from PySide6.QtCore import QSize, QRect
@@ -74,12 +77,16 @@ def row(layout, *items):
 
 
 def ask(parent, text):
-    return (
-        QMessageBox.question(
-            parent, "Handlanger", text, QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-        )
-        == QMessageBox.Yes
+    box = QMessageBox(
+        QMessageBox.Question,
+        "Handlanger",
+        text,
+        QMessageBox.Yes | QMessageBox.No,
+        parent,
     )
+    box.setTextFormat(Qt.PlainText)
+    box.setDefaultButton(QMessageBox.No)
+    return box.exec() == QMessageBox.Yes
 
 
 def connection_key(p):
@@ -166,7 +173,7 @@ async def verified(p, pins, confirm, save, secret):
     try:
         return await asyncssh.connect(
             client_factory=lambda: login,
-            kbdint_auth=True,
+            kbdint_auth=not p.get("test_key", False),
             password_auth=not bool(keys),
             host=host,
             port=port,
@@ -502,7 +509,9 @@ class Terminal(QWidget):
         self.resize_timer.timeout.connect(self.apply_size)
         self.screen = PaneScreen(80, 24, history=2000)
         self.stream = pyte.Stream(self.screen)
-        self.proc = self.task = None
+        self.proc = self.task = self.conn = None
+        self.locked = False
+        self.stamp = ""
         self.selection = None
         self.flashed = self.pasted = False
         self.setFocusPolicy(Qt.StrongFocus)
@@ -637,6 +646,20 @@ class Terminal(QWidget):
         self.stream.feed(self.history.feed(data))
         if not self.history.active or self.history.active.state != "pending":
             self.echo_timer.stop()
+        cursor = self.screen.cursor
+        line = "".join(
+            self.screen.buffer[cursor.y][x].data
+            for x in range(min(cursor.x, self.screen.columns))
+        )
+        if not self.pasted:
+            self.locked = bool(
+                re.search(
+                    r"(?i)(password|passwort|passphrase|kennwort|verification code|bestätigungscode|einmalcode|authenticator|\bpin\b|\botp\b)[^:]{0,90}[:：]\s*$",
+                    line,
+                )
+            )
+        if self.win.tabs.currentWidget() is self:
+            self.win.indicator(self)
         if active and self.win.tabs.currentWidget() is self:
             if not self.history.active:
                 self.win.cards(True)
@@ -679,7 +702,13 @@ class Terminal(QWidget):
         self.selection = None
         self.update()
 
-    def paste(self):
+    def protect(self):
+        self.locked = True
+        if self.history.active:
+            self.history.active.protected = True
+        self.win.indicator(self)
+
+    def paste(self, protected=False):
         if not self.proc:
             return
         data = QApplication.clipboard().text()
@@ -698,7 +727,12 @@ class Terminal(QWidget):
             tr("Schon eingefügt. Erneut einfügen?", "Already pasted. Paste again?"),
         ):
             return
+        if protected or self.locked:
+            self.protect()
         self.send(data)
+        self.stamp = datetime.now().strftime("%H:%M:%S")
+        self.win.indicator(self)
+        self.update()
         self.pasted = self.flashed = True
         self.flash.start(1100)
         self.win.notice(
@@ -709,6 +743,8 @@ class Terminal(QWidget):
         key, mod = e.key(), e.modifiers()
         if key in (K.Key_Control, K.Key_Shift, K.Key_Alt, K.Key_Meta, K.Key_AltGr):
             return
+        if self.locked:
+            self.protect()
         if mod & CTRL and mod & SHIFT and key == K.Key_V:
             self.win.script(True)
             return
@@ -741,7 +777,7 @@ class Terminal(QWidget):
             )
             return
         if mod & CTRL and (key == K.Key_V or (key == K.Key_P and mod & SHIFT)):
-            self.paste()
+            self.paste(key == K.Key_P)
             return
         if mod & CTRL and not mod & Qt.AltModifier and 65 <= key <= 90:
             self.send(chr(key - 64))
@@ -763,7 +799,9 @@ class Terminal(QWidget):
             K.Key_PageDown: "\x1b[6~",
         }
         if key in (K.Key_Return, K.Key_Enter):
-            self.pasted = False
+            self.pasted = self.locked = False
+            self.stamp = ""
+            self.win.indicator(self)
         self.send(seq.get(key, e.text()))
 
     def focusNextPrevChild(self, next):
@@ -832,6 +870,7 @@ class Terminal(QWidget):
                 errors="replace",
                 stderr=asyncssh.STDOUT,
             )
+            self.conn = conn
             self.status = tr("Verbunden", "Connected")
             self.win.refresh()
             while data := await self.proc.stdout.read(8192):
@@ -849,7 +888,9 @@ class Terminal(QWidget):
             await self.dialog(box)
         finally:
             self.history.stop()
-            self.proc = None
+            self.proc = self.conn = None
+            self.pasted = self.locked = False
+            self.stamp = ""
             if conn:
                 conn.close()
             self.status = tr("Getrennt", "Disconnected")
@@ -866,7 +907,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.3.6")
+        self.setWindowTitle("Handlanger  •  0.5.0")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -883,8 +924,11 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.3.6"),
+            QLabel("0.5.0"),
             None,
+            local_button("Schlüssel", "Keys", self.keys),
+            button("↑ Upload", lambda: self.transfer(True)),
+            button("↓ Download", lambda: self.transfer(False)),
             button("?", self.show_tips),
             button("☼", self.theme),
             local_button("Einstellungen", "Settings", self.settings),
@@ -957,7 +1001,23 @@ class Window(QMainWindow):
         panel.addWidget(self.welcome, 1)
         self.message = QLabel()
         self.docs = guide_link()
-        row(layout, self.docs, None, self.message)
+        self.job = self.job_tab = None
+        self.progress = QLabel()
+        self.progress.setTextFormat(Qt.PlainText)
+        self.progress.setWordWrap(True)
+        self.cancel = local_button("Abbrechen", "Cancel", self.cancel_job)
+        self.cancel.hide()
+        self.progress.hide()
+        row(layout, self.progress, self.cancel)
+        self.protection = QLabel()
+        row(
+            layout,
+            self.docs,
+            None,
+            self.protection,
+            self.message,
+            local_button("Ablage leeren", "Clear clipboard", self.clear),
+        )
         self.expiry = QTimer(self, singleShot=True)
         self.expiry.timeout.connect(self.clear)
         self.countdown = QTimer(self)
@@ -975,15 +1035,15 @@ class Window(QMainWindow):
         # A release can point at its featured tip. First use always starts at 1.
         featured = {}
         first = (
-            featured.get("0.3.6", 0)
-            if startup and previous and previous != "0.3.6"
+            featured.get("0.5.0", 0)
+            if startup and previous and previous != "0.5.0"
             else 0
         )
         dialog = Tips(self, first)
         dialog.adjustSize()
         dialog.move(self.geometry().center() - dialog.rect().center())
         dialog.exec()
-        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.3.6")
+        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.5.0")
         self.save()
         dialog.deleteLater()
 
@@ -1080,8 +1140,27 @@ class Window(QMainWindow):
             ),
             seconds,
         )
+        folders = {}
+        for name in ("upload", "download"):
+            field = QLineEdit(self.cfg.get(name, ""))
+            field.setReadOnly(True)
+            folders[name] = field
+
+            def choose(field=field):
+                path = QFileDialog.getExistingDirectory(
+                    d, tr("Ordner wählen", "Choose folder"), field.text()
+                )
+                if path:
+                    field.setText(path)
+
+            line = QHBoxLayout()
+            line.addWidget(field)
+            line.addWidget(button("…", choose))
+            line.addWidget(button("×", field.clear))
+            f.addRow("@" + name.upper(), line)
         f.addRow(b)
         if d.exec():
+            self.cfg.update({k: v.text() for k, v in folders.items()})
             self.cfg.update(lang=lang.currentIndex(), seconds=seconds.value())
             self.save()
             self.apply_language(lang.currentIndex())
@@ -1214,6 +1293,7 @@ class Window(QMainWindow):
 
     def refresh(self, *args):
         t = self.tabs.currentWidget()
+        self.indicator(t)
         self.tabs.setVisible(bool(t))
         self.welcome.setVisible(not t)
         self.info.setText(
@@ -1314,9 +1394,281 @@ class Window(QMainWindow):
                 self.tabs.setTabToolTip(i, s.strip())
                 self.refresh()
 
+    def indicator(self, t):
+        if t is self.tabs.currentWidget():
+            label = tr("🔒 Geschützt", "🔒 Protected") if t and t.locked else ""
+            if t and t.stamp:
+                label += tr(" Eingefügt ", " Pasted ") + t.stamp
+            self.protection.setText(label)
+
+    def warning(self, exc):
+        box = QMessageBox(
+            QMessageBox.Warning,
+            "Handlanger",
+            str(exc) or type(exc).__name__,
+            QMessageBox.Ok,
+            self,
+        )
+        box.setTextFormat(Qt.PlainText)
+        box.setAttribute(Qt.WA_DeleteOnClose)
+        box.open()
+
+    def cancel_job(self):
+        if self.job:
+            self.cancel.setEnabled(False)
+            self.job.cancel()
+
+    def start_job(self, t, action):
+        if self.job or not t or not t.conn:
+            self.warning(
+                tr("SFTP belegt oder nicht verbunden", "SFTP busy or disconnected")
+            )
+            return
+        conn = t.conn
+        self.job_tab = t
+        self.progress.setText("SFTP · " + t.profile["host"])
+        self.progress.show()
+        self.cancel.setEnabled(True)
+        self.cancel.show()
+
+        async def run():
+            async with conn.start_sftp_client() as sftp:
+                return await action(sftp)
+
+        def finish(task):
+            self.job = self.job_tab = None
+            self.progress.hide()
+            self.cancel.hide()
+            if task.cancelled():
+                self.notice(tr("Abgebrochen", "Cancelled"))
+            elif task.exception():
+                self.warning(task.exception())
+            elif task.result():
+                self.notice(task.result())
+
+        self.job = asyncio.ensure_future(run())
+        self.job.add_done_callback(finish)
+
+    def transfer(self, upload, name="", remote=""):
+        t = self.tabs.currentWidget()
+        if not t or not t.conn:
+            self.warning(tr("Zuerst verbinden", "Connect first"))
+            return
+        token = "upload" if upload else "download"
+        folder = self.cfg.get(token)
+        if not folder:
+            self.settings()
+            folder = self.cfg.get(token)
+            if not folder:
+                return
+        d, f, b = self.form("SFTP · " + token.title())
+        local = QLineEdit(name)
+        server = QLineEdit(remote or ("@HOME/" if upload else ""))
+        server.setPlaceholderText("@HOME/example.txt")
+        root = QLineEdit(folder)
+        root.setReadOnly(True)
+        f.addRow("@" + token.upper(), root)
+        line = QHBoxLayout()
+        line.addWidget(local)
+        if upload:
+
+            def choose():
+                try:
+                    ops.local_path(folder, ".handlanger-check")
+                    select = QInputDialog(d)
+                    select.setWindowTitle("Upload")
+                    names = sorted(
+                        p.name
+                        for p in Path(folder).iterdir()
+                        if not p.is_symlink() and p.is_file()
+                    )
+                    if not names:
+                        raise ValueError(tr("Keine Dateien", "No files"))
+                    select.setComboBoxItems(names)
+                    if select.exec():
+                        local.setText(select.textValue())
+                except Exception as exc:
+                    self.warning(exc)
+
+            line.addWidget(button("…", choose))
+        else:
+            local.setPlaceholderText(
+                tr("Leer = Name vom Server", "Empty = server filename")
+            )
+        f.addRow(tr("Lokale Datei", "Local file"), line)
+        f.addRow(tr("Serverpfad", "Server path"), server)
+        f.addRow(b)
+        if not d.exec():
+            return
+        value = server.text()
+        filename = local.text() or ("" if upload else value.split("/")[-1])
+
+        async def perform(sftp):
+            path = ops.local_path(folder, filename)
+            target = ops.remote_path(value, await sftp.realpath("."), upload, filename)
+            src, dst = (str(path), target) if upload else (target, str(path))
+            if not await t.trust(
+                f"{token.title()} · {t.profile['user']}@{connection_key(t.profile)}\n\n{src}\n→ {dst}"
+            ):
+                return
+
+            async def overwrite(dest):
+                return await t.trust(
+                    tr("Vorhandene Datei ersetzen?", "Overwrite existing file?")
+                    + "\n"
+                    + dest
+                )
+
+            def progress(done, total):
+                self.progress.setText(
+                    f"{token.title()} · {t.profile['host']} · {done:,} / {total:,} Bytes"
+                )
+
+            if await ops.transfer(
+                sftp, upload, folder, filename, target, overwrite, progress
+            ):
+                return token.title() + tr(" abgeschlossen", " complete")
+
+        self.start_job(t, perform)
+
+    def keys(self):
+        folder = Path.home() / ".ssh"
+        t = self.tabs.currentWidget()
+        d, f, b = self.form(tr("SSH-Schlüssel", "SSH keys"))
+        combo = QComboBox()
+        details = QPlainTextEdit()
+        details.setReadOnly(True)
+        details.setMinimumWidth(530)
+
+        def update():
+            path = combo.currentData()
+            if not path:
+                details.clear()
+                return
+            profiles = [
+                p["name"]
+                for p in self.profiles
+                if p.get("key") and Path(p["key"]) == path
+            ]
+            try:
+                fp = ops.public(path).get_fingerprint()
+            except Exception:
+                fp = tr("Keine lesbare .pub-Datei", "No readable .pub file")
+            details.setPlainText(
+                f"{path}\n{fp}\n"
+                + tr("Profile", "Profiles")
+                + " · "
+                + (", ".join(profiles) or "—")
+            )
+
+        combo.currentIndexChanged.connect(update)
+
+        def refresh(selected=None):
+            combo.clear()
+            paths = {Path(p["key"]) for p in self.profiles if p.get("key")}
+            paths.update(p.with_suffix("") for p in folder.glob("*.pub"))
+            for path in sorted(paths):
+                combo.addItem(path.name, path)
+                if selected == path:
+                    combo.setCurrentIndex(combo.count() - 1)
+
+        def create():
+            dlg, form, buttons = self.form("Ed25519")
+            name = QLineEdit("handlanger_ed25519")
+            a, b = QLineEdit(), QLineEdit()
+            for field in (a, b):
+                field.setEchoMode(QLineEdit.Password)
+            form.addRow("Name", name)
+            form.addRow(tr("Passphrase (empfohlen)", "Passphrase (recommended)"), a)
+            form.addRow(tr("Wiederholen", "Repeat"), b)
+            form.addRow(buttons)
+            try:
+                if not dlg.exec():
+                    return
+                if a.text() != b.text():
+                    raise ValueError(
+                        tr("Passphrasen stimmen nicht überein", "Passphrase mismatch")
+                    )
+                if not a.text() and not ask(
+                    dlg, tr("Ohne Passphrase speichern?", "Save without passphrase?")
+                ):
+                    return
+                refresh(ops.generate(folder, name.text(), a.text()))
+            except Exception as exc:
+                self.warning(exc)
+            finally:
+                a.clear()
+                b.clear()
+                dlg.deleteLater()
+
+        def use(test):
+            path = combo.currentData()
+            if not path or not t or not t.conn:
+                self.warning(
+                    tr("Verbindung und Schlüssel wählen", "Select a connection and key")
+                )
+                return
+            if test:
+                if not path.is_file():
+                    self.warning(tr("Privater Schlüssel fehlt", "Private key missing"))
+                    return
+                d.accept()
+                self.open(
+                    dict(
+                        t.profile,
+                        key=str(path),
+                        test_key=True,
+                        name="Test · " + t.profile["name"],
+                    )
+                )
+                return
+            try:
+                key = ops.public(path)
+            except Exception as exc:
+                self.warning(exc)
+                return
+
+            async def install(sftp):
+                if not await t.trust(
+                    tr("Öffentlichen Schlüssel hinzufügen?", "Add public key?")
+                    + f"\n{t.profile['user']}@{connection_key(t.profile)}\n~/.ssh/authorized_keys\n{key.get_fingerprint()}"
+                ):
+                    return
+                self.cancel.setEnabled(False)
+                if await ops.install_public(sftp, key):
+                    return tr("Schlüssel hinzugefügt", "Key added")
+                return tr("Schlüssel bereits vorhanden", "Key already present")
+
+            d.accept()
+            self.start_job(t, install)
+
+        f.addRow(combo, button(tr("Erzeugen", "Generate"), create))
+        f.addRow(details)
+        if t:
+            host = QLineEdit(t.profile["user"] + "@" + connection_key(t.profile))
+            host.setReadOnly(True)
+            f.addRow("SSH", host)
+        f.addRow(
+            button(
+                tr("Öffentlichen Schlüssel übertragen", "Install public key"),
+                lambda: use(False),
+            ),
+            button(tr("Test im neuen Tab", "Test in new tab"), lambda: use(True)),
+        )
+        f.addRow(button(tr("Schließen", "Close"), d.reject))
+        refresh()
+        d.exec()
+        d.deleteLater()
+
     def script(self, prefill=False):
         t = self.tabs.currentWidget()
         if not t or not t.proc:
+            return
+        if t.locked:
+            self.notice(tr("Geschützt · Strg+Umschalt+P", "Protected · Ctrl+Shift+P"))
+            return
+        if t.history.active:
+            self.notice(tr("Zuerst Erfassung beenden", "Stop current capture first"))
             return
         d, f, b = self.form(
             tr("Befehle prüfen und ausführen", "Review and execute commands")
@@ -1327,9 +1679,6 @@ class Window(QMainWindow):
             text.setPlainText(QApplication.clipboard().text())
         track = QCheckBox(tr("Bash · als Block erfassen", "Bash · capture as block"))
         track.setChecked(True)
-        if t.history.active:
-            self.notice(tr("Zuerst Erfassung beenden", "Stop current capture first"))
-            return
         f.addRow(track)
         f.addRow(
             QLabel(
@@ -1354,7 +1703,16 @@ class Window(QMainWindow):
                     tr("Steuerzeichen abgelehnt", "Control characters rejected")
                 )
                 return
-            if track.isChecked():
+            if t.locked or not t.proc or t is not self.tabs.currentWidget():
+                return
+            try:
+                action = ops.parse_action(code)
+            except ValueError as exc:
+                self.warning(exc)
+                return
+            if action:
+                self.transfer(*action)
+            elif track.isChecked():
                 t.execute(code)
             else:
                 t.send(code.rstrip("\n") + "\r")
@@ -1584,6 +1942,9 @@ class Window(QMainWindow):
         )
 
     def clear(self):
+        self.expiry.stop()
+        self.countdown.stop()
+        self.notice(tr("Ablage unverändert", "Clipboard unchanged"))
         cb = QApplication.clipboard()
         if (
             self.owned is not None
@@ -1599,6 +1960,9 @@ class Window(QMainWindow):
 
     def close_tab(self, i):
         t = self.tabs.widget(i)
+        if self.job_tab is t:
+            self.notice(tr("Zuerst Übertragung beenden", "Finish transfer first"))
+            return
         if not t.task.done() and not ask(
             self, tr("Sitzung schließen?", "Close session?")
         ):
@@ -1609,6 +1973,10 @@ class Window(QMainWindow):
         t.task.add_done_callback(lambda future: t.frame.deleteLater())
 
     def closeEvent(self, event):
+        if self.job:
+            self.notice(tr("Zuerst Übertragung beenden", "Finish transfer first"))
+            event.ignore()
+            return
         tasks = [self.tabs.widget(i).task for i in range(self.tabs.count())]
         count = sum(not task.done() for task in tasks)
         if count and not ask(

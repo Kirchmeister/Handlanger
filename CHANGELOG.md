@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.5.0 (0.4.0 + 0.5.0)
+
+Protected paste with Ctrl+Shift+P, lock, timestamp and manual clipboard clearing. Generate Ed25519 keys, install public keys and test in a second tab. Transfer single files via SFTP with folder restrictions, progress, cancellation and overwrite confirmation.
+
 # 0.3.6
 
 Bundle dynamically imported AsyncSSH modules. Launch the packaged executable and verify the main window before upload.

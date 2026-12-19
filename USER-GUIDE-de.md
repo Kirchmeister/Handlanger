@@ -39,3 +39,24 @@ Das Fragezeichen öffnet die 13 Tipps jederzeit. „Weiter“ zeigt die Schritte
 Halte die Maus über einen Befehl, um den vollständigen Text zu sehen. Grün bedeutet Erfolg, Blau laufende Erfassung, Orange gestoppte Erfassung und Rot einen Fehler. Die Zahl nach Exit ist der Rückgabewert.
 
 Die Vorschau erscheint nach etwa 0,4 Sekunden. Ein Rechtsklick auf den Eingabebutton öffnet den vollständigen Text zum Scrollen. Der ausgeschriebene GitHub-Link unten und im Tippfenster führt zum Handbuch in der aktuellen Sprache.
+
+## Geschützt einfügen
+
+Bei erkannten Passwortfragen erscheint ein Schloss. Nutze **Strg+Umschalt+P** auch bei unbekannten verdeckten Eingabefeldern. Ein blauer Cursor und die Uhrzeit bestätigen das Einfügen bis Enter. Ein zweiter Versuch fragt nach. Die Bestätigung sagt nichts über die Annahme durch den Server aus. Ab der geschützten Eingabe wird für den laufenden Block keine weitere Ausgabe gespeichert. **Ablage leeren** entfernt nur den noch aktuellen Handlanger-Inhalt.
+
+## SSH-Schlüssel
+
+1. Öffne **Schlüssel → Erzeugen**. Wähle einen neuen Namen und möglichst eine Passphrase. Handlanger legt ein Ed25519-Paar unter %USERPROFILE%\.ssh an. Die Liste zeigt Fingerabdrücke der öffentlichen Dateien und zugehörige Profile.
+2. Lass die bisherige Sitzung offen. Wähle den Schlüssel, klicke **Öffentlichen Schlüssel übertragen** und prüfe Benutzer, Server und Fingerabdruck. Nur der öffentliche Anteil wird per SFTP an .ssh/authorized_keys im SFTP-Startverzeichnis angehängt. Dieses muss das Home-Verzeichnis des Benutzers sein.
+3. **Test im neuen Tab** prüft ausschließlich die Schlüsselanmeldung. Server mit zusätzlicher MFA brauchen stattdessen ein dupliziertes Profil mit Schlüssel. Prüfe nach erfolgreichem Test das gewünschte Profil über den Stift und wähle dort den privaten Schlüssel ohne .pub. Der Test ändert keine Profile.
+
+## Einzeldateien übertragen
+
+Wähle unter **Einstellungen** zwei eigene lokale Ordner für **@UPLOAD** und **@DOWNLOAD**. Verbinde dich, wähle **Upload** oder **Download** und prüfe Quelle und Ziel. Beim Upload öffnet … die Dateiliste. Ein Serverordner endet mit /. Beim Download darf der lokale Dateiname leer bleiben. Bestätige das Überschreiben separat. Unten siehst du die übertragenen Bytes und kannst abbrechen.
+
+Alternativ füge jeweils eine der folgenden Zeilen einzeln über **Strg+Umschalt+V** ein und klicke **Ausführen**. Handlanger öffnet den Dialog. Diese Angaben gehören nicht in die Shell. Namen mit Leerzeichen in doppelte Anführungszeichen setzen.
+
+- `@upload @UPLOAD/update.zip @HOME/`
+- `@download @HOME/update.zip @DOWNLOAD/kopie.zip`
+
+@HOME steht für das SFTP-Startverzeichnis, @TEMP für /tmp auf dem Server. Lokale Unterordner sind ausgeschlossen. SFTP muss auf dem Server verfügbar sein.

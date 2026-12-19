@@ -89,5 +89,7 @@ with TemporaryDirectory() as tmp:
         w.apply_language(i)
         app.processEvents()
         assert w.tabs.currentWidget() is t and t.history.active.command == command
-        assert link in w.docs.text() and title == w.translated[0][0].text()
+        assert link in w.docs.text() and any(
+            title == widget.text() for widget, _, _ in w.translated
+        )
     print("Hover, language change and localized guide passed")
