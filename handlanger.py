@@ -1,4 +1,4 @@
-"""Handlanger 0.3.5 — desktop SSH client."""
+"""Handlanger 0.3.6 — desktop SSH client."""
 
 import asyncio
 from PySide6.QtCore import QPoint
@@ -866,7 +866,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.3.5")
+        self.setWindowTitle("Handlanger  •  0.3.6")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -883,7 +883,7 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.3.5"),
+            QLabel("0.3.6"),
             None,
             button("?", self.show_tips),
             button("☼", self.theme),
@@ -973,17 +973,17 @@ class Window(QMainWindow):
             return
         previous = self.cfg.get("tip_version")
         # A release can point at its featured tip. First use always starts at 1.
-        featured = {"0.3.5": 12}
+        featured = {}
         first = (
-            featured.get("0.3.5", 0)
-            if startup and previous and previous != "0.3.5"
+            featured.get("0.3.6", 0)
+            if startup and previous and previous != "0.3.6"
             else 0
         )
         dialog = Tips(self, first)
         dialog.adjustSize()
         dialog.move(self.geometry().center() - dialog.rect().center())
         dialog.exec()
-        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.3.5")
+        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.3.6")
         self.save()
         dialog.deleteLater()
 
@@ -1636,8 +1636,23 @@ if __name__ == "__main__":
         Path(QStandardPaths.writableLocation(QStandardPaths.AppConfigLocation))
         / "settings.json"
     )
+    smoke = sys.argv[1:] == ["--startup-test"]
+    if smoke:
+        from tempfile import TemporaryDirectory
+
+        sandbox = TemporaryDirectory()
+        path = Path(sandbox.name) / "settings.json"
     win = Window(path)
     win.show()
-    QTimer.singleShot(100, lambda: win.show_tips(True))
+    if smoke:
+
+        def check_startup():
+            if win.isVisible() and not win.grab().isNull():
+                Path("startup.ok").touch(exist_ok=False)
+            win.close()
+
+        QTimer.singleShot(500, check_startup)
+    else:
+        QTimer.singleShot(100, lambda: win.show_tips(True))
     with loop:
         loop.run_forever()

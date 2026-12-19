@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.6
+
+Das Windows-Paket enthält die dynamisch geladenen AsyncSSH-Module. Vor dem Hochladen startet der Build die fertige EXE und prüft das Hauptfenster.
+
 # 0.3.5
 
 Eigene Mausvorschau, scrollbare Befehlsansicht per Rechtsklick, sofortiger Sprachwechsel und ausgeschriebene Links zur passenden Anleitung.

@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.6
+
+Bundle dynamically imported AsyncSSH modules. Launch the packaged executable and verify the main window before upload.
+
 # 0.3.5
 
 In-app hover preview, scrollable command viewer on right-click, immediate language changes and visible localized guide URLs.
