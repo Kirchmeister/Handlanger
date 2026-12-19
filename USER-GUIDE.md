@@ -60,3 +60,15 @@ Alternatively paste one line at a time with **Ctrl+Shift+V** and click **Execute
 - `@download @HOME/update.zip @DOWNLOAD/copy.zip`
 
 @HOME denotes the SFTP starting directory and @TEMP denotes server /tmp. Local subdirectories are excluded. The server must support SFTP.
+
+## Profile instructions for AI chats
+
+Open **AI profile** and review the preview. @UPLOAD and @DOWNLOAD remain valid after changing folders. Including actual folder paths is optional and may reveal your Windows username. **Copy profile text** uses your clipboard expiry setting. Paste the result into your chat's custom instructions yourself. Handlanger makes no connection to the AI service.
+
+## SHA-256 transfer verification
+
+Enable **Verify transfers with SHA-256** in Settings or **Verify SHA-256** for one transfer. Verification defaults to off. Upload verification reads the temporary file back over SFTP and requires read access. Download verification rereads the local copy. A check mark confirms that the transferred bytes matched the staged file and the transfer completed. A mismatch leaves the previous destination intact.
+
+## Key names
+
+When a name is taken, generation suggests an available numbered name. Check filename, fingerprint and destination when installing a public key. New entries use Handlanger- followed by the filename as the comment. Existing entries stay unchanged.

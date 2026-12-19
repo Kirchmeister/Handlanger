@@ -1,6 +1,6 @@
 [English](README.md) · [Deutsch](README-de.md)
 
-# Handlanger 0.5.0 · Windows-Vorschau
+# Handlanger 0.6.0 · Windows-Vorschau
 
 SSH für den Desktop mit bis zu zehn Sitzungen. Du prüfst Skripte selbst und kannst Text oder ein Bild des aktuellen Terminals kopieren. Es gibt keine KI-Anbindung.
 
@@ -10,3 +10,5 @@ Entpacke das Quellpaket und starte **Start-Windows.cmd** mit installiertem Pytho
 Mit Strg+Umschalt+V kannst du am Bash-Prompt einen Befehl prüfen und erfassen. Zeige bis zu vier Sitzungen gleichzeitig an und kopiere ihre laufenden Ausgaben getrennt.
 
 Geschützte Eingabe mit Strg+Umschalt+P, Schloss, Uhrzeit und sofortiges Leeren der eigenen Zwischenablage. Ed25519-Schlüssel erzeugen, öffentliche Schlüssel installieren und im zweiten Tab testen. Einzeldateien per SFTP mit Ordnergrenzen, Fortschritt, Abbruch und Rückfrage vor dem Ersetzen übertragen.
+
+KI-Profil zum Kopieren und optionale SHA-256-Prüfung vor dem Ersetzen von Dateien. Breitere Einstellungen, übersetzte Schaltflächen und eine einheitliche Einfügeanzeige. Freie Schlüsselnamen, verständliche Warnung bei Namenskonflikten und Schlüsselname in Bestätigung und Kommentar.

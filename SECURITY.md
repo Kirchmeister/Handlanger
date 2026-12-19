@@ -10,3 +10,5 @@ Captured commands may appear in remote Bash history. Output markers only delimit
 Detection relies on visible prompts. Remote terminal echo state is not reliably available here. Even a lock cannot prevent the server from displaying or logging input. Use Ctrl+Shift+P only at a genuinely hidden prompt. Handlanger requests exclusion from Windows history and cloud sync. Other clipboard software can still read data.
 
 Choose dedicated local transfer folders without untrusted writers. No background scan runs. Local path checks reject links but cannot protect against concurrent manipulation by local processes. Keep keys separate with restricted Windows permissions. Disconnects may leave temporary files. Replacing uploaded files creates a new file with new permissions and requires server POSIX rename. Verify the SFTP start directory is the account home before installing a key.
+
+The AI profile omits local paths by default. Review before sharing. SHA-256 compares the data stream with the staged file and does not establish file origin or trustworthiness.

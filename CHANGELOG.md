@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.6.0
+
+Copyable AI profile instructions and optional SHA-256 verification before replacing files. Wider settings, localized buttons and one paste indicator. Available key names, clearer collision warnings and filenames in key confirmations and comments.
+
 # 0.5.0 (0.4.0 + 0.5.0)
 
 Protected paste with Ctrl+Shift+P, lock, timestamp and manual clipboard clearing. Generate Ed25519 keys, install public keys and test in a second tab. Transfer single files via SFTP with folder restrictions, progress, cancellation and overwrite confirmation.

@@ -60,3 +60,15 @@ Alternativ füge jeweils eine der folgenden Zeilen einzeln über **Strg+Umschalt
 - `@download @HOME/update.zip @DOWNLOAD/kopie.zip`
 
 @HOME steht für das SFTP-Startverzeichnis, @TEMP für /tmp auf dem Server. Lokale Unterordner sind ausgeschlossen. SFTP muss auf dem Server verfügbar sein.
+
+## Profiltext für KI-Chats
+
+Öffne **KI-Profil** und lies die Vorschau. Die Platzhalter @UPLOAD und @DOWNLOAD bleiben auch nach einem Ordnerwechsel gültig. Nur auf Wunsch erscheinen zusätzlich deine lokalen Ordnerpfade. Sie können deinen Windows-Benutzernamen enthalten. **Profiltext kopieren** verwendet den eingestellten Zwischenablage-Timer. Füge den Text selbst in die persönlichen Anweisungen deines Chats ein. Handlanger stellt keine Verbindung zum KI-Dienst her.
+
+## SHA-256 beim Transfer
+
+Aktiviere **Übertragungen mit SHA-256 prüfen** in den Einstellungen oder **SHA-256 prüfen** für einen einzelnen Transfer. Die Vorgabe ist aus. Beim Upload liest Handlanger die temporäre Datei zusätzlich über SFTP zurück. Der Server muss das Lesen erlauben. Beim Download liest Handlanger die lokale Kopie erneut. Stimmen die Prüfsummen der übertragenen Daten und der temporären Datei überein, schließt Handlanger die Übertragung mit einem Häkchen ab. Bei Abweichungen bleibt das bisherige Ziel erhalten.
+
+## Schlüsselnamen
+
+Ist ein Name belegt, schlägt Handlanger beim Erzeugen eine freie Nummer vor. Prüfe beim Übertragen Dateiname, Fingerabdruck und Ziel. Neue Einträge erhalten den Kommentar Handlanger- gefolgt vom Dateinamen. Vorhandene Einträge bleiben unverändert.

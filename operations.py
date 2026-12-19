@@ -1,6 +1,8 @@
 """User-initiated file and key operations. Never execute server output."""
 
 import os
+import hashlib
+import asyncio
 import re
 import secrets
 import shlex
@@ -49,6 +51,18 @@ def local_path(folder, name):
         if part == path and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
             raise ValueError("Single regular files only / Nur reguläre Einzeldateien")
     return path
+
+
+def available_name(folder):
+    base = "handlanger_ed25519"
+    n = 1
+    while True:
+        name = base if n == 1 else f"{base}_{n}"
+        if not any(
+            os.path.lexists(folder / (name + suffix)) for suffix in ("", ".pub")
+        ):
+            return name
+        n += 1
 
 
 def generate(folder, name, passphrase):
@@ -132,7 +146,36 @@ async def remote_stat(sftp, path, kind=stat.S_ISREG):
     return info
 
 
-async def transfer(sftp, upload, folder, name, remote, confirm, progress):
+async def verify_stage(sftp, upload, stage, source, progress, total):
+    check = hashlib.sha256()
+    done = 0
+    progress(done, total)
+    if upload:
+        async with sftp.open(stage, "rb") as stream:
+            while chunk := await stream.read(CHUNK):
+                check.update(chunk)
+                done += len(chunk)
+                progress(done, total)
+                if done > total:
+                    break
+    else:
+        local_path(stage.parent, stage.name)
+        with stage.open("rb") as stream:
+            while chunk := stream.read(CHUNK):
+                check.update(chunk)
+                done += len(chunk)
+                progress(done, total)
+                if done > total:
+                    break
+                await asyncio.sleep(0)
+    if done != total or source.digest() != check.digest():
+        raise IOError("SHA-256 mismatch / Prüfsummen verschieden")
+
+
+async def transfer(
+    sftp, upload, folder, name, remote, confirm, progress, verify=False, checking=None
+):
+    digest = hashlib.sha256() if verify else None
     path = local_path(folder, name)
     info = await remote_stat(sftp, remote)
     suffix = ".handlanger-" + secrets.token_hex(10)
@@ -152,10 +195,16 @@ async def transfer(sftp, upload, folder, name, remote, confirm, progress):
                     created = True
                     while chunk := src.read(CHUNK):
                         await out.write(chunk)
+                        if verify:
+                            digest.update(chunk)
                         done += len(chunk)
                         progress(done, total)
                 if done != total:
                     raise IOError("File size changed / Dateigröße geändert")
+                if verify:
+                    await verify_stage(
+                        sftp, True, stage, digest, checking or progress, done
+                    )
                 if info:
                     await sftp.posix_rename(stage, remote)
                 else:
@@ -181,10 +230,16 @@ async def transfer(sftp, upload, folder, name, remote, confirm, progress):
                     done = 0
                     while chunk := await src.read(CHUNK):
                         out.write(chunk)
+                        if verify:
+                            digest.update(chunk)
                         done += len(chunk)
                         progress(done, info.size or 0)
                     if info.size is not None and done != info.size:
                         raise IOError("File size changed / Dateigröße geändert")
+            if verify:
+                await verify_stage(
+                    sftp, False, stage, digest, checking or progress, done
+                )
             local_path(folder, name)
             if replace:
                 stage.replace(path)
@@ -198,7 +253,8 @@ async def transfer(sftp, upload, folder, name, remote, confirm, progress):
     return True
 
 
-async def install_public(sftp, key):
+async def install_public(sftp, key, name):
+    comment = ("Handlanger-" + file_name(name)).encode("utf-8")
     home = await sftp.realpath(".")
     directory = home.rstrip("/") + "/.ssh"
     if not await remote_stat(sftp, directory, stat.S_ISDIR):
@@ -222,6 +278,8 @@ async def install_public(sftp, key):
         await out.write(
             (b"\n" if old and not old.endswith(b"\n") else b"")
             + b" ".join(fields)
-            + b" Handlanger\n"
+            + b" "
+            + comment
+            + b"\n"
         )
     return True

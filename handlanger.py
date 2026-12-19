@@ -1,4 +1,4 @@
-"""Handlanger 0.5.0 — desktop SSH client."""
+"""Handlanger 0.6.0 — desktop SSH client."""
 
 import asyncio
 import operations as ops
@@ -76,6 +76,42 @@ def row(layout, *items):
     layout.addLayout(line)
 
 
+def localize_question(box):
+    box.button(QMessageBox.Yes).setText(tr("Ja", "Yes"))
+    box.button(QMessageBox.No).setText(tr("Nein", "No"))
+    box.setDefaultButton(QMessageBox.No)
+
+
+def profile_text(cfg, include_paths=False):
+    guide = "https://github.com/Kirchmeister/Handlanger/blob/main/AI-INSTRUCTIONS.md"
+    lines = [
+        tr(
+            "Ich nutze Handlanger für Windows mit SSH und SFTP. Ich führe jeden Schritt selbst aus. Du hast keinen Serverzugriff.",
+            "I use Handlanger for Windows with SSH and SFTP. I perform each step myself. You have no server access.",
+        ),
+        tr(
+            "Erkläre zuerst kurz die Wirkung. Gib mir je Schritt einen separaten Codeblock für Bash oder eine einzelne Handlanger-Übertragung. Ich prüfe den Text mit Strg+Umschalt+V am freien Shell-Prompt und bestätige selbst. Warte auf meine Rückmeldung.",
+            "Explain the effect first. Give me one code block per step for Bash or a single Handlanger transfer. I review it with Ctrl+Shift+V at an empty shell prompt and confirm manually. Wait for my feedback.",
+        ),
+        tr(
+            "Nutze @UPLOAD und @DOWNLOAD für lokale Ordner, @HOME für das SFTP-Startverzeichnis und @TEMP für /tmp. Transferbeispiele, jeweils einzeln:",
+            "Use @UPLOAD and @DOWNLOAD for local folders, @HOME for the SFTP starting directory and @TEMP for /tmp. Separate transfer examples:",
+        ),
+        "@upload @UPLOAD/update.zip @HOME/",
+        "@download @HOME/backup.zip @DOWNLOAD/backup.zip",
+        tr(
+            "Keine Passwörter oder privaten Schlüssel anfordern. Bitte bei Bedarf um die bereinigte Ausgabe oder einen geschwärzten Screenshot. Anleitung:",
+            "Never request passwords or private keys. Ask for redacted output or a redacted screenshot if needed. Guide:",
+        ),
+        guide,
+    ]
+    if include_paths:
+        for folder in ("upload", "download"):
+            if cfg.get(folder):
+                lines.append("@" + folder.upper() + " = " + cfg[folder])
+    return "\n".join(lines)
+
+
 def ask(parent, text):
     box = QMessageBox(
         QMessageBox.Question,
@@ -85,7 +121,7 @@ def ask(parent, text):
         parent,
     )
     box.setTextFormat(Qt.PlainText)
-    box.setDefaultButton(QMessageBox.No)
+    localize_question(box)
     return box.exec() == QMessageBox.Yes
 
 
@@ -735,9 +771,7 @@ class Terminal(QWidget):
         self.update()
         self.pasted = self.flashed = True
         self.flash.start(1100)
-        self.win.notice(
-            tr("Eingefügt · Eingabe noch nicht bestätigt", "Pasted · Enter not sent")
-        )
+        self.win.notice("")
 
     def keyPressEvent(self, e):
         key, mod = e.key(), e.modifiers()
@@ -828,11 +862,12 @@ class Terminal(QWidget):
             self,
         )
         box.setTextFormat(Qt.PlainText)
-        box.setDefaultButton(QMessageBox.No)
+        localize_question(box)
         return await self.dialog(box) == QMessageBox.Yes
 
     async def secret(self, key, question=None):
         box = QInputDialog(self)
+        box.setCancelButtonText(tr("Abbrechen", "Cancel"))
         box.setWindowTitle("SSH · " + self.profile["user"] + "@" + self.profile["host"])
         box.setLabelText(
             tr("Schlüsselpassphrase (optional)", "Key passphrase (optional)")
@@ -907,7 +942,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.5.0")
+        self.setWindowTitle("Handlanger  •  0.6.0")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -924,8 +959,9 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.5.0"),
+            QLabel("0.6.0"),
             None,
+            local_button("KI-Profil", "AI profile", self.profile_dialog),
             local_button("Schlüssel", "Keys", self.keys),
             button("↑ Upload", lambda: self.transfer(True)),
             button("↓ Download", lambda: self.transfer(False)),
@@ -1035,15 +1071,15 @@ class Window(QMainWindow):
         # A release can point at its featured tip. First use always starts at 1.
         featured = {}
         first = (
-            featured.get("0.5.0", 0)
-            if startup and previous and previous != "0.5.0"
+            featured.get("0.6.0", 0)
+            if startup and previous and previous != "0.6.0"
             else 0
         )
         dialog = Tips(self, first)
         dialog.adjustSize()
         dialog.move(self.geometry().center() - dialog.rect().center())
         dialog.exec()
-        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.5.0")
+        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.6.0")
         self.save()
         dialog.deleteLater()
 
@@ -1120,12 +1156,51 @@ class Window(QMainWindow):
         d.setMinimumWidth(440)
         form = QFormLayout(d)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Cancel).setText(tr("Abbrechen", "Cancel"))
         buttons.accepted.connect(d.accept)
         buttons.rejected.connect(d.reject)
         return d, form, buttons
 
+    def profile_dialog(self):
+        d, f, b = self.form(
+            tr("KI-Profil · Text zum Kopieren", "AI profile · Copy instructions")
+        )
+        d.resize(720, 520)
+        preview = QPlainTextEdit()
+        preview.setReadOnly(True)
+        paths = QCheckBox(
+            tr(
+                "Lokale Ordnerpfade einfügen (kann Benutzernamen zeigen)",
+                "Include local folder paths (may reveal username)",
+            )
+        )
+
+        def show_text():
+            preview.setPlainText(profile_text(self.cfg, paths.isChecked()))
+
+        paths.toggled.connect(show_text)
+        show_text()
+        f.addRow(
+            QLabel(
+                tr(
+                    "Nur Vorschau. Du entscheidest, wo du den Text einfügst.",
+                    "Preview only. You choose where to paste the text.",
+                )
+            )
+        )
+        f.addRow(preview)
+        f.addRow(paths)
+        b.button(QDialogButtonBox.Ok).setText(
+            tr("Profiltext kopieren", "Copy profile text")
+        )
+        f.addRow(b)
+        if d.exec():
+            self.copy(preview.toPlainText())
+        d.deleteLater()
+
     def settings(self):
         d, f, b = self.form(tr("Einstellungen", "Settings"))
+        d.resize(min(820, int(self.screen().availableGeometry().width() * 0.92)), 330)
         lang = QComboBox()
         lang.addItems(["System", "Deutsch", "English"])
         lang.setCurrentIndex(self.cfg.get("lang", 0))
@@ -1140,10 +1215,26 @@ class Window(QMainWindow):
             ),
             seconds,
         )
+        verify = QCheckBox(
+            tr("Übertragungen mit SHA-256 prüfen", "Verify transfers with SHA-256")
+        )
+        verify.setChecked(self.cfg.get("verify", False))
+        f.addRow(verify)
+        f.addRow(
+            QLabel(
+                tr(
+                    "Bei Uploads liest Handlanger die Datei dafür einmal vom Server zurück.",
+                    "For uploads Handlanger reads the file back once from the server.",
+                )
+            )
+        )
         folders = {}
         for name in ("upload", "download"):
             field = QLineEdit(self.cfg.get(name, ""))
             field.setReadOnly(True)
+            field.setToolTip(field.text())
+            field.textChanged.connect(field.setToolTip)
+            field.setCursorPosition(0)
             folders[name] = field
 
             def choose(field=field):
@@ -1161,7 +1252,11 @@ class Window(QMainWindow):
         f.addRow(b)
         if d.exec():
             self.cfg.update({k: v.text() for k, v in folders.items()})
-            self.cfg.update(lang=lang.currentIndex(), seconds=seconds.value())
+            self.cfg.update(
+                lang=lang.currentIndex(),
+                seconds=seconds.value(),
+                verify=verify.isChecked(),
+            )
             self.save()
             self.apply_language(lang.currentIndex())
 
@@ -1388,7 +1483,14 @@ class Window(QMainWindow):
 
     def rename(self, i):
         if i >= 0:
-            s, ok = QInputDialog.getText(self, "Tab", "Name", text=self.tabs.tabText(i))
+            dlg = QInputDialog(self)
+            dlg.setWindowTitle("Tab")
+            dlg.setLabelText("Name")
+            dlg.setCancelButtonText(tr("Abbrechen", "Cancel"))
+            dlg.setTextValue(self.tabs.tabText(i))
+            ok = dlg.exec()
+            s = dlg.textValue()
+            dlg.deleteLater()
             if ok and s.strip():
                 self.tabs.setTabText(i, s.strip())
                 self.tabs.setTabToolTip(i, s.strip())
@@ -1398,7 +1500,15 @@ class Window(QMainWindow):
         if t is self.tabs.currentWidget():
             label = tr("🔒 Geschützt", "🔒 Protected") if t and t.locked else ""
             if t and t.stamp:
-                label += tr(" Eingefügt ", " Pasted ") + t.stamp
+                label = (
+                    (
+                        tr("🔒 Passwort eingefügt um ", "🔒 Password pasted at ")
+                        if t.locked
+                        else tr("Eingefügt um ", "Pasted at ")
+                    )
+                    + t.stamp
+                    + tr(" · Enter ausstehend", " · Enter pending")
+                )
             self.protection.setText(label)
 
     def warning(self, exc):
@@ -1476,6 +1586,7 @@ class Window(QMainWindow):
                 try:
                     ops.local_path(folder, ".handlanger-check")
                     select = QInputDialog(d)
+                    select.setCancelButtonText(tr("Abbrechen", "Cancel"))
                     select.setWindowTitle("Upload")
                     names = sorted(
                         p.name
@@ -1497,9 +1608,22 @@ class Window(QMainWindow):
             )
         f.addRow(tr("Lokale Datei", "Local file"), line)
         f.addRow(tr("Serverpfad", "Server path"), server)
+        verify = QCheckBox(tr("SHA-256 prüfen", "Verify SHA-256"))
+        verify.setChecked(self.cfg.get("verify", False))
+        f.addRow(verify)
+        if upload:
+            f.addRow(
+                QLabel(
+                    tr(
+                        "Die Prüfung liest die Datei einmal vom Server zurück.",
+                        "Verification reads the file back once from the server.",
+                    )
+                )
+            )
         f.addRow(b)
         if not d.exec():
             return
+        checked = verify.isChecked()
         value = server.text()
         filename = local.text() or ("" if upload else value.split("/")[-1])
 
@@ -1524,9 +1648,26 @@ class Window(QMainWindow):
                     f"{token.title()} · {t.profile['host']} · {done:,} / {total:,} Bytes"
                 )
 
+            def checking(done, total):
+                self.progress.setText(f"SHA-256 · {done:,} / {total:,} Bytes")
+
             if await ops.transfer(
-                sftp, upload, folder, filename, target, overwrite, progress
+                sftp,
+                upload,
+                folder,
+                filename,
+                target,
+                overwrite,
+                progress,
+                checked,
+                checking,
             ):
+                if checked:
+                    return (
+                        "✅ "
+                        + token.title()
+                        + tr(" · SHA-256 stimmt überein", " · SHA-256 matched")
+                    )
                 return token.title() + tr(" abgeschlossen", " complete")
 
         self.start_job(t, perform)
@@ -1574,7 +1715,7 @@ class Window(QMainWindow):
 
         def create():
             dlg, form, buttons = self.form("Ed25519")
-            name = QLineEdit("handlanger_ed25519")
+            name = QLineEdit(ops.available_name(folder))
             a, b = QLineEdit(), QLineEdit()
             for field in (a, b):
                 field.setEchoMode(QLineEdit.Password)
@@ -1594,6 +1735,13 @@ class Window(QMainWindow):
                 ):
                     return
                 refresh(ops.generate(folder, name.text(), a.text()))
+            except FileExistsError:
+                self.warning(
+                    tr(
+                        "Ein SSH-Schlüssel mit diesem Namen existiert bereits. Bitte wähle einen anderen Namen. Der vorhandene Schlüssel bleibt unverändert.",
+                        "An SSH key with this name already exists. Choose another name. The existing key is unchanged.",
+                    )
+                )
             except Exception as exc:
                 self.warning(exc)
             finally:
@@ -1631,11 +1779,13 @@ class Window(QMainWindow):
             async def install(sftp):
                 if not await t.trust(
                     tr("Öffentlichen Schlüssel hinzufügen?", "Add public key?")
+                    + "\n"
+                    + path.name
                     + f"\n{t.profile['user']}@{connection_key(t.profile)}\n~/.ssh/authorized_keys\n{key.get_fingerprint()}"
                 ):
                     return
                 self.cancel.setEnabled(False)
-                if await ops.install_public(sftp, key):
+                if await ops.install_public(sftp, key, path.name):
                     return tr("Schlüssel hinzugefügt", "Key added")
                 return tr("Schlüssel bereits vorhanden", "Key already present")
 

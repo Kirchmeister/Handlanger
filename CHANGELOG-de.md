@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.6.0
+
+KI-Profil zum Kopieren und optionale SHA-256-Prüfung vor dem Ersetzen von Dateien. Breitere Einstellungen, übersetzte Schaltflächen und eine einheitliche Einfügeanzeige. Freie Schlüsselnamen, verständliche Warnung bei Namenskonflikten und Schlüsselname in Bestätigung und Kommentar.
+
 # 0.5.0 (0.4.0 + 0.5.0)
 
 Geschützte Eingabe mit Strg+Umschalt+P, Schloss, Uhrzeit und sofortiges Leeren der eigenen Zwischenablage. Ed25519-Schlüssel erzeugen, öffentliche Schlüssel installieren und im zweiten Tab testen. Einzeldateien per SFTP mit Ordnergrenzen, Fortschritt, Abbruch und Rückfrage vor dem Ersetzen übertragen.

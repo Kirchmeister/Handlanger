@@ -18,6 +18,10 @@ async def check(root):
     remote.mkdir()
     key = ops.generate(root / "keys", "example", "temporary")
     pub = ops.public(key)
+    base = ops.available_name(root / "keys")
+    (root / "keys" / base).touch()
+    (root / "keys" / (base + "_2.pub")).touch()
+    assert ops.available_name(root / "keys") == base + "_3"
     assert asyncssh.read_private_key(key, "temporary").convert_to_public() == pub
     try:
         ops.generate(root / "keys", "example", "")
@@ -94,13 +98,39 @@ async def check(root):
                         == (root / "out").read_bytes()
                         == data
                     )
-                    assert await ops.transfer(*args, yes, progress)
-                assert await ops.install_public(sftp, pub)
+                    checks = []
+                    assert await ops.transfer(
+                        *args,
+                        yes,
+                        progress,
+                        True,
+                        lambda done, total: checks.append(done)
+                    )
+                    assert checks[0] == 0 and checks[-1] == len(data)
+
+                    def corrupt(done, total):
+                        if not done:
+                            stage = next((remote if up else root).glob(".handlanger-*"))
+                            stage.write_bytes(b"!" * total)
+
+                    try:
+                        await ops.transfer(*args, yes, progress, True, corrupt)
+                        assert False
+                    except IOError as exc:
+                        assert "SHA-256" in str(exc)
+                    assert (
+                        (remote / "file").read_bytes()
+                        == (root / "out").read_bytes()
+                        == data
+                    )
+                    assert not list((remote if up else root).glob(".handlanger-*"))
+                assert await ops.install_public(sftp, pub, "test_2026")
                 auth = remote / ".ssh" / "authorized_keys"
                 assert asyncssh.import_public_key(auth.read_bytes()) == pub
+                assert auth.read_bytes().endswith(b" Handlanger-test_2026\n")
                 auth.write_bytes(b"# keep me")
-                assert await ops.install_public(sftp, pub)
-                assert not await ops.install_public(sftp, pub)
+                assert await ops.install_public(sftp, pub, "test_2026")
+                assert not await ops.install_public(sftp, pub, "test_2026")
                 assert auth.read_bytes().startswith(b"# keep me\nssh-ed25519 ")
                 assert len(auth.read_bytes().splitlines()) == 2
     print(

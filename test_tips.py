@@ -14,6 +14,38 @@ with TemporaryDirectory() as tmp:
     w.show()
     for lang in (True, False):
         h.de = lang
+        cfg = dict(
+            upload="C:/private/Upload",
+            download="C:/private/Download",
+            pins={"secret": "hidden"},
+        )
+        assert "private/" not in h.profile_text(cfg)
+        assert "hidden" not in h.profile_text(cfg, True)
+        assert "@DOWNLOAD = C:/private/Download" in h.profile_text(cfg, True)
+
+        def preview():
+            dialog = app.activeModalWidget()
+            dialog.findChild(h.QCheckBox).setChecked(True)
+            dialog.accept()
+
+        w.cfg.update(cfg)
+        QTimer.singleShot(60, preview)
+        w.profile_dialog()
+        assert app.clipboard().text() == h.profile_text(cfg, True)
+        w.clear()
+        labels = []
+
+        def question():
+            box = app.activeModalWidget()
+            labels.append(box.defaultButton().text())
+            box.defaultButton().click()
+
+        QTimer.singleShot(60, question)
+        assert not h.ask(w, "Test?")
+        assert labels == [h.tr("Nein", "No")]
+        d, f, b = w.form("Test")
+        assert b.button(h.QDialogButtonBox.Cancel).text() == h.tr("Abbrechen", "Cancel")
+        d.deleteLater()
         widget = h.Tips(w)
         assert len(widget.tips) == 13
         for i in range(26):

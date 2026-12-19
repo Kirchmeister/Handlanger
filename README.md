@@ -1,6 +1,6 @@
 [English](README.md) · [Deutsch](README-de.md)
 
-# Handlanger 0.5.0 · Windows preview
+# Handlanger 0.6.0 · Windows preview
 
 A desktop SSH client for people who want to run commands themselves. Open up to ten sessions, review scripts and copy text or a screenshot of the current terminal. There is no AI integration.
 
@@ -10,3 +10,5 @@ Extract the source ZIP and run **Start-Windows.cmd** with Python 3.12 installed.
 Use Ctrl+Shift+V at a Bash prompt to review and capture a command. Split up to four sessions and copy live output independently.
 
 Protected paste with Ctrl+Shift+P, lock, timestamp and manual clipboard clearing. Generate Ed25519 keys, install public keys and test in a second tab. Transfer single files via SFTP with folder restrictions, progress, cancellation and overwrite confirmation.
+
+Copyable AI profile instructions and optional SHA-256 verification before replacing files. Wider settings, localized buttons and one paste indicator. Available key names, clearer collision warnings and filenames in key confirmations and comments.
