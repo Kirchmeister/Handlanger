@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.2
+
+Beim Verschieben und Verbreitern von Terminalbereichen bleiben zuvor verdeckte Spalten erhalten. Kurzzeitige Größenänderungen werden gebündelt.
+
 # 0.3.1
 
 Mehrstufige SSH-Anmeldung mit verdeckten Serverabfragen und längerer Anmeldefrist.

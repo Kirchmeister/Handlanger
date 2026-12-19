@@ -1,4 +1,4 @@
-"""Handlanger 0.3.1 — desktop SSH client."""
+"""Handlanger 0.3.2 — desktop SSH client."""
 
 import asyncio
 from blocks import History
@@ -238,6 +238,36 @@ class Sessions(QTabBar):
             t.update()
 
 
+class PaneScreen(pyte.HistoryScreen):
+    """Preserve off-screen columns during resize and scrollback navigation."""
+
+    def after_event(self, event):
+        # pyte truncates scrollback after paging. Keep only its cursor update.
+        super().after_event(
+            "viewport" if event in ("prev_page", "next_page") else event
+        )
+
+    def erase_in_line(self, how=0, private=False):
+        if how in (0, 2):
+            line = self.buffer[self.cursor.y]
+            for x in list(line):
+                if x >= self.columns:
+                    del line[x]
+        super().erase_in_line(how, private)
+
+    def erase_in_display(self, how=0, *args, **kwargs):
+        for y, line in self.buffer.items():
+            if (
+                how in (2, 3)
+                or (how == 0 and y >= self.cursor.y)
+                or (how == 1 and y < self.cursor.y)
+            ):
+                for x in list(line):
+                    if x >= self.columns:
+                        del line[x]
+        super().erase_in_display(how, *args, **kwargs)
+
+
 class Terminal(QWidget):
     def __init__(self, win, profile):
         super().__init__()
@@ -245,7 +275,10 @@ class Terminal(QWidget):
         self.history = History()
         self.offset = 0
         self.setMinimumSize(160, 90)
-        self.screen = pyte.HistoryScreen(80, 24, history=2000)
+        self.saved_column = None
+        self.resize_timer = QTimer(self, singleShot=True)
+        self.resize_timer.timeout.connect(self.apply_size)
+        self.screen = PaneScreen(80, 24, history=2000)
         self.stream = pyte.Stream(self.screen)
         self.proc = self.task = None
         self.selection = None
@@ -264,11 +297,24 @@ class Terminal(QWidget):
         self.update()
 
     def resizeEvent(self, event):
+        # Ignore transient splitter geometry while Qt moves panes.
+        if self.isVisible():
+            self.resize_timer.start(100)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.resize_timer.start(100)
+
+    def apply_size(self):
+        if not self.isVisible() or self.isMinimized() or self.window().isMinimized():
+            return
         cols, lines = max(2, (self.width() - 20) // self.cw), max(
             2, (self.height() - 16) // self.ch
         )
         # pyte normally discards the first rows even when the bottom is empty.
         s = self.screen
+        if (cols, lines) == (s.columns, s.lines):
+            return
         if lines < s.lines:
             shift = max(0, s.cursor.y - lines + 1)
             for i in range(shift):
@@ -279,8 +325,15 @@ class Terminal(QWidget):
             s.cursor.y -= shift
             s.lines = lines
             s.set_margins()
-        s.resize(lines, cols)
-        s.cursor.x = min(s.cursor.x, cols - 1)
+        # Painting and text selection already respect columns. Do not call
+        # Screen.resize here: it permanently drops cells beyond the right edge.
+        logical_x = s.cursor.x if self.saved_column is None else self.saved_column
+        self.saved_column = logical_x if logical_x >= cols else None
+        s.columns = cols
+        s.lines = lines
+        s.cursor.x = min(logical_x, cols - 1)
+        s.dirty.update(range(lines))
+        self.update()
         if self.proc:
             self.proc.change_terminal_size(cols, lines)
         self.selection = None
@@ -345,6 +398,7 @@ class Terminal(QWidget):
             self.win.cards(True)
 
     def receive(self, data):
+        self.saved_column = None
         active = self.history.active
         self.stream.feed(self.history.feed(data))
         if active and self.win.tabs.currentWidget() is self:
@@ -535,6 +589,7 @@ class Terminal(QWidget):
                 )
             if not conn:
                 return
+            self.apply_size()
             self.proc = await conn.create_process(
                 term_type="xterm-256color",
                 term_size=(self.screen.columns, self.screen.lines),
@@ -575,7 +630,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.3.1")
+        self.setWindowTitle("Handlanger  •  0.3.2")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -585,7 +640,7 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.3.1"),
+            QLabel("0.3.2"),
             None,
             button("☼", self.theme),
             button(tr("Einstellungen", "Settings"), self.settings),

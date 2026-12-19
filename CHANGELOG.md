@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.2
+
+Preserve hidden columns across pane resizing and tab changes. Coalesce transient splitter sizes.
+
 # 0.3.1
 
 Support multiple masked SSH keyboard-interactive prompts and a longer login timeout.
