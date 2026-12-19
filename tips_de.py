@@ -59,4 +59,9 @@ TIPS = [
         "Die Ausgabe des neuesten Blocks lässt sich auch per Tastatur übernehmen.",
         "Drücke im aktiven Terminal Strg + Alt + C. Das funktioniert auch bei laufender Erfassung.",
     ),
+    (
+        "Skripte vor dem Kopieren lesen",
+        "Die Vorschau zeigt den ursprünglichen Befehl mit Zeilenumbrüchen und Einrückungen.",
+        "Halte die Maus kurz über den Befehl im Verlauf. Per Rechtsklick öffnest du den vollständigen Text zum Scrollen. Linksklick kopiert wie gewohnt.",
+    ),
 ]

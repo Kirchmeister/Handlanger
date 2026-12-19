@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.5
+
+In-app hover preview, scrollable command viewer on right-click, immediate language changes and visible localized guide URLs.
+
 # 0.3.4
 
 Show original scripts, colored status labels, adaptive command previews and twelve bilingual tips.

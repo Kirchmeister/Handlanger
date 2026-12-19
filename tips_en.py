@@ -59,4 +59,9 @@ TIPS = [
         "You can copy the newest block’s output with a shortcut.",
         "Press Ctrl + Alt + C inside the active terminal. This also works during capture.",
     ),
+    (
+        "Review scripts before copying",
+        "The preview shows the original command with line breaks and indentation.",
+        "Hover over the command in history. Right-click for a scrollable view of the entire command. Left-click to copy.",
+    ),
 ]

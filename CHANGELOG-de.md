@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.5
+
+Eigene Mausvorschau, scrollbare Befehlsansicht per Rechtsklick, sofortiger Sprachwechsel und ausgeschriebene Links zur passenden Anleitung.
+
 # 0.3.4
 
 Originalskript im Terminal, farbige Statusanzeigen, variable Vorschau und zwölf zweisprachige Tipps.

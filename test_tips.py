@@ -15,8 +15,8 @@ with TemporaryDirectory() as tmp:
     for lang in (True, False):
         h.de = lang
         widget = h.Tips(w)
-        assert len(widget.tips) == 12
-        for i in range(24):
+        assert len(widget.tips) == 13
+        for i in range(26):
             assert widget.page == i and widget.body.text()
             if i == 1:
                 assert " + V" in widget.body.text()
@@ -42,7 +42,7 @@ with TemporaryDirectory() as tmp:
     short = b.text()
     b.resize(550, 30)
     app.processEvents()
-    assert len(b.text()) > len(short) and "&lt;example&gt;" in b.toolTip()
+    assert len(b.text()) > len(short) and "<example>" in b.command
     hst = History()
     code = "echo one\n    echo two"
     echo = hst.begin(code)
@@ -64,3 +64,30 @@ with TemporaryDirectory() as tmp:
     print(
         "Tip pages, preferences, button width, escaped preview and fragmented Bash echo passed"
     )
+    from PySide6.QtTest import QTest
+    from PySide6.QtCore import Qt
+
+    t = h.Terminal(w, dict(name="Pi", user="demo", host="pi"))
+    w.tabs.addTab(t, "Pi")
+    w.refresh()
+    command = "echo '<example> & text'\n    echo ok"
+    t.history.begin(command)
+    w.cards()
+    QTest.qWait(120)
+    btn = w.cardbox.findChild(h.CommandButton)
+    QTest.mouseMove(btn, btn.rect().center())
+    QTest.qWait(500)
+    assert btn.popup and btn.popup.isVisible()
+    assert btn.popup.toPlainText() == command
+    QTest.mouseMove(w.docs)
+    QTest.qWait(50)
+    assert btn.popup is None
+    for i, link, title in [
+        (1, "USER-GUIDE-de.md", "Einstellungen"),
+        (2, "USER-GUIDE.md", "Settings"),
+    ]:
+        w.apply_language(i)
+        app.processEvents()
+        assert w.tabs.currentWidget() is t and t.history.active.command == command
+        assert link in w.docs.text() and title == w.translated[0][0].text()
+    print("Hover, language change and localized guide passed")

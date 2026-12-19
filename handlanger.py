@@ -1,7 +1,7 @@
-"""Handlanger 0.3.4 — desktop SSH client."""
+"""Handlanger 0.3.5 — desktop SSH client."""
 
 import asyncio
-import html
+from PySide6.QtCore import QPoint
 import tips_de, tips_en
 from PySide6.QtCore import QSize, QRect
 from blocks import History
@@ -185,14 +185,110 @@ async def verified(p, pins, confirm, save, secret):
         raise
 
 
+def guide_url():
+    return "https://github.com/Kirchmeister/Handlanger/blob/main/" + tr(
+        "USER-GUIDE-de.md", "USER-GUIDE.md"
+    )
+
+
+def guide_link():
+    link = QLabel()
+    link.setOpenExternalLinks(True)
+    link.setTextInteractionFlags(Qt.TextBrowserInteraction)
+    update_link(link)
+    return link
+
+
+def update_link(link):
+    url = guide_url()
+    link.setText(f'<a href="{url}" style="color:#3287d6">{url}</a>')
+
+
 class CommandButton(QPushButton):
     def __init__(self, command, action):
         super().__init__()
         self.preview = "❯  " + " ".join(command.split())
         self.setFocusPolicy(Qt.NoFocus)
         self.clicked.connect(lambda: action())
-        self.setToolTip("<pre>" + html.escape(command) + "</pre>")
-        self.setToolTipDuration(30000)
+        self.command = command
+        self.popup = None
+        self.delay = QTimer(self, singleShot=True)
+        self.delay.timeout.connect(self.show_preview)
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self.full_view)
+
+    def enterEvent(self, e):
+        super().enterEvent(e)
+        self.delay.start(400)
+
+    def leaveEvent(self, e):
+        self.dismiss()
+        super().leaveEvent(e)
+
+    def hideEvent(self, e):
+        self.dismiss()
+        super().hideEvent(e)
+
+    def dismiss(self):
+        self.delay.stop()
+        if self.popup is not None:
+            self.popup.hide()
+            self.popup.deleteLater()
+            self.popup = None
+
+    def show_preview(self):
+        win = self.window()
+        if (
+            not self.isVisible()
+            or not isinstance(win, QMainWindow)
+            or QApplication.activeModalWidget()
+        ):
+            return
+        self.dismiss()
+        root = win.centralWidget()
+        pos = self.mapTo(root, QPoint(0, self.height() + 5))
+        view = QPlainTextEdit(root)
+        self.popup = view
+        view.setReadOnly(True)
+        view.setFocusPolicy(Qt.NoFocus)
+        view.setAttribute(Qt.WA_TransparentForMouseEvents)
+        view.setStyleSheet(
+            "background:#142337;color:#eef6ff;border:2px solid #599aff;border-radius:6px;padding:8px;font:14px 'Consolas','Monospace'"
+        )
+        view.setPlainText(self.command)
+        width = min(root.width() - 20, max(430, min(850, self.width() + 180)))
+        height = min(
+            max(70, root.height() - pos.y() - 8),
+            max(
+                74,
+                54
+                + 22
+                * sum(
+                    1 + len(line) // max(1, (width - 48) // 9)
+                    for line in self.command.splitlines()
+                ),
+            ),
+        )
+        view.setGeometry(
+            max(8, min(pos.x(), root.width() - width - 8)), pos.y(), width, height
+        )
+        view.show()
+        view.raise_()
+        self.destroyed.connect(view.deleteLater)
+
+    def full_view(self, *args):
+        self.dismiss()
+        d = QDialog(self.window())
+        d.setWindowTitle(tr("Vollständiger Befehl", "Full command"))
+        d.resize(740, 450)
+        box = QVBoxLayout(d)
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText(self.command)
+        box.addWidget(text)
+        box.addWidget(button(tr("Schließen", "Close"), d.accept))
+        d.exec()
+        d.deleteLater()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -231,6 +327,7 @@ class Tips(QDialog):
         box.addWidget(self.body)
         self.auto = QCheckBox(tr("Tipps beim Start anzeigen", "Show tips at startup"))
         self.auto.setChecked(win.cfg.get("tips", True))
+        box.addWidget(guide_link())
         box.addWidget(self.auto)
         self.back = button(tr("← Zurück", "← Back"), lambda: self.move_page(-1))
         self.next = button("", lambda: self.move_page(1))
@@ -769,21 +866,28 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.3.4")
+        self.setWindowTitle("Handlanger  •  0.3.5")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
+        self.translated = []
+
+        def local_button(german, english, fn):
+            b = button(tr(german, english), fn)
+            self.translated.append((b, german, english))
+            return b
+
         title = QLabel("❯_  Handlanger")
         title.setObjectName("brand")
         row(
             layout,
             title,
-            QLabel("0.3.4"),
+            QLabel("0.3.5"),
             None,
             button("?", self.show_tips),
             button("☼", self.theme),
-            button(tr("Einstellungen", "Settings"), self.settings),
+            local_button("Einstellungen", "Settings", self.settings),
         )
         split = QSplitter()
         layout.addWidget(split, 1)
@@ -800,8 +904,8 @@ class Window(QMainWindow):
         row(
             panel,
             self.info,
-            button(tr("Neu verbinden", "Reconnect"), self.retry),
-            button(tr("Befehl / Skript …", "Command / script …"), self.script),
+            local_button("Neu verbinden", "Reconnect", self.retry),
+            local_button("Befehl / Skript …", "Command / script …", self.script),
             button("▣  Screenshot", self.shot),
         )
         self.tabs = Sessions()
@@ -826,17 +930,19 @@ class Window(QMainWindow):
         tools = QVBoxLayout(self.tools)
         tools.setContentsMargins(0, 0, 0, 0)
         self.counter = QLabel()
-        self.finish = button(tr("Erfassung beenden", "Stop capture"), self.end_capture)
+        self.finish = local_button(
+            "Erfassung beenden", "Stop capture", self.end_capture
+        )
         row(
             tools,
             self.counter,
             button("‹", lambda: self.page(1)),
             button("›", lambda: self.page(-1)),
-            button(tr("Leeren", "Clear"), self.empty_cards),
+            local_button("Leeren", "Clear", self.empty_cards),
             None,
             self.finish,
-            button(tr("Teilen", "Split"), self.split_menu),
-            button(tr("Duplizieren", "Duplicate"), self.duplicate),
+            local_button("Teilen", "Split", self.split_menu),
+            local_button("Duplizieren", "Duplicate", self.duplicate),
         )
         panel.addWidget(self.tools)
         panel.addWidget(self.cardbox)
@@ -850,7 +956,8 @@ class Window(QMainWindow):
         self.welcome.setAlignment(Qt.AlignCenter)
         panel.addWidget(self.welcome, 1)
         self.message = QLabel()
-        row(layout, QLabel("SSH   /   UTF-8"), None, self.message)
+        self.docs = guide_link()
+        row(layout, self.docs, None, self.message)
         self.expiry = QTimer(self, singleShot=True)
         self.expiry.timeout.connect(self.clear)
         self.countdown = QTimer(self)
@@ -866,17 +973,17 @@ class Window(QMainWindow):
             return
         previous = self.cfg.get("tip_version")
         # A release can point at its featured tip. First use always starts at 1.
-        featured = {"0.3.4": 1}
+        featured = {"0.3.5": 12}
         first = (
-            featured.get("0.3.4", 0)
-            if startup and previous and previous != "0.3.4"
+            featured.get("0.3.5", 0)
+            if startup and previous and previous != "0.3.5"
             else 0
         )
         dialog = Tips(self, first)
         dialog.adjustSize()
         dialog.move(self.geometry().center() - dialog.rect().center())
         dialog.exec()
-        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.3.4")
+        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.3.5")
         self.save()
         dialog.deleteLater()
 
@@ -962,7 +1069,7 @@ class Window(QMainWindow):
         lang = QComboBox()
         lang.addItems(["System", "Deutsch", "English"])
         lang.setCurrentIndex(self.cfg.get("lang", 0))
-        f.addRow(tr("Sprache ab Neustart", "Language after restart"), lang)
+        f.addRow(tr("Sprache", "Language"), lang)
         seconds = QSpinBox()
         seconds.setRange(0, 3600)
         seconds.setValue(self.cfg.get("seconds", 10))
@@ -977,6 +1084,38 @@ class Window(QMainWindow):
         if d.exec():
             self.cfg.update(lang=lang.currentIndex(), seconds=seconds.value())
             self.save()
+            self.apply_language(lang.currentIndex())
+
+    def apply_language(self, index):
+        global de
+        chosen = QLocale.system().name().startswith("de") if index == 0 else index == 1
+        if chosen == de:
+            return
+        de = chosen
+        for widget, german, english in self.translated:
+            widget.setText(tr(german, english))
+        for i in range(self.tabs.count()):
+            t = self.tabs.widget(i)
+            for pair in (
+                ("Verbunden", "Connected"),
+                ("Getrennt", "Disconnected"),
+                ("Verbinde …", "Connecting …"),
+            ):
+                if t.status in pair:
+                    t.status = tr(*pair)
+                    break
+        self.welcome.setText(
+            tr(
+                "Neue Verbindung anlegen oder links einen Server auswählen.",
+                "Add a connection or select a server on the left.",
+            )
+        )
+        self.message.clear()
+        if self.expiry.isActive():
+            self.copy_label = self.copy_label.split()[0] + tr(" kopiert", " copied")
+        update_link(self.docs)
+        self.build()
+        self.refresh()
 
     def edit(self, p=None, clone=False):
         d, f, b = self.form(tr("Verbindung", "Connection"))

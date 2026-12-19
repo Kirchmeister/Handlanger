@@ -7,7 +7,7 @@ Click **New connection**. Enter a name, host, user and port (usually 22). Leave 
 - Right-click or Ctrl+V pastes a single line without pressing Enter. A repeat before Enter asks for confirmation even if the text changed. Never paste secrets into visible prompts.
 - **Command / script …** opens a visible editor for trusted commands at a shell prompt. Review every line. Execute sends the text to the interactive shell. Avoid interactive scripts, tabs or untrusted code.
 - Drag to select and press Ctrl+C to copy. Without a selection Ctrl+C only shows a hint. Use Ctrl+Shift+C to interrupt. Scroll with the wheel.
-- **Screenshot** copies only the visible terminal. Paste into your destination before the timeout. Settings controls expiry and the language after restart. The sun toggles the theme.
+- **Screenshot** copies only the visible terminal. Paste into your destination before the timeout. Settings controls expiry and language. The language changes when you click OK. The sun toggles the theme.
 - The close confirmation covers active sessions. A lost session can reconnect in place. A remote command may continue after disconnect.
 
 ## Test command history
@@ -34,6 +34,8 @@ The blue tab and border mark the input target. In split view the header also say
 
 ## Tips and previews
 
-Use ? to browse twelve tips. Next shows the steps for each tip. Uncheck Show tips at startup to disable the window on launch. Updates can feature a new tip first.
+Use ? to browse 13 tips. Next shows the steps for each tip. Uncheck Show tips at startup to disable the window on launch. Updates can feature a new tip first.
 
 Hover over a command to view its text. Green means success, blue means running, orange means capture stopped and red indicates an error. Exit shows the return code.
+
+The preview appears after about 0.4 seconds. Right-click a command to scroll its full text. The footer and tip window show the full GitHub address for the guide in the current language.

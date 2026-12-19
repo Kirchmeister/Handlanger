@@ -22,7 +22,13 @@ class Server(asyncssh.SSHServer):
 
 async def shell(process):
     process.stdout.write("Ready $ ")
-    async for line in process.stdin:
+    while True:
+        try:
+            line = await process.stdin.readline()
+        except asyncssh.TerminalSizeChanged:
+            continue
+        if not line:
+            return
         process.stdout.write("received: " + line)
 
 
@@ -137,12 +143,24 @@ async def test():
         t.history.begin("example")
         marker = t.history.prefix
         t.receive(marker + "B\x1fQuestion?")
+        original = (t.proc, second.proc)
+        for lang in (1, 2):
+            w.apply_language(lang)
+            await asyncio.sleep(0.1)
+            assert (t.proc, second.proc) == original and all(original)
+            assert t.history.active and not t.task.done() and not second.task.done()
+        print("Language switch with two SSH processes and live history passed")
         w.cards()
         w.copy_output(t.history.active)
         assert QApplication.clipboard().text() == "Question?"
         t.receive("answer" + marker + "0\x1f")
         assert t.history.items[0].text() == "Question?answer"
         assert not second.history.items
+        for session in (t, second):
+            session.send("language-check\r")
+        await asyncio.sleep(0.2)
+        for session in (t, second):
+            assert "received: language-check" in "".join(session.screen.display)
         w.split(2, Qt.Vertical)
         await asyncio.sleep(0.1)
         assert t.isVisible() and second.isVisible()
