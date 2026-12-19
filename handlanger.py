@@ -1,6 +1,8 @@
-"""Handlanger 0.3.3 — desktop SSH client."""
+"""Handlanger 0.3.4 — desktop SSH client."""
 
 import asyncio
+import html
+import tips_de, tips_en
 from PySide6.QtCore import QSize, QRect
 from blocks import History
 from PySide6.QtWidgets import (
@@ -183,6 +185,95 @@ async def verified(p, pins, confirm, save, secret):
         raise
 
 
+class CommandButton(QPushButton):
+    def __init__(self, command, action):
+        super().__init__()
+        self.preview = "❯  " + " ".join(command.split())
+        self.setFocusPolicy(Qt.NoFocus)
+        self.clicked.connect(lambda: action())
+        self.setToolTip("<pre>" + html.escape(command) + "</pre>")
+        self.setToolTipDuration(30000)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.setText(
+            self.fontMetrics()
+            .elidedText(self.preview, Qt.ElideMiddle, max(0, self.width() - 20))
+            .replace("&", "&&")
+        )
+
+
+class Tips(QDialog):
+    def __init__(self, win, first=0):
+        super().__init__(win)
+        self.setWindowTitle(tr("Wusstest du schon?", "Did you know?"))
+        self.setMinimumWidth(530)
+        self.page = first * 2
+        self.tips = tips_de.TIPS if de else tips_en.TIPS
+        box = QVBoxLayout(self)
+        box.setContentsMargins(25, 22, 25, 20)
+        box.setSpacing(15)
+        self.counter = QLabel()
+        self.counter.setStyleSheet(
+            "color:"
+            + ("#006c58" if win.cfg.get("light") else "#59e5bf")
+            + ";font-weight:bold"
+        )
+        box.addWidget(self.counter)
+        self.title = QLabel()
+        self.title.setStyleSheet("font-size:20px;font-weight:bold")
+        box.addWidget(self.title)
+        self.body = QLabel()
+        self.body.setWordWrap(True)
+        self.body.setMinimumHeight(104)
+        self.body.setFixedWidth(480)
+        self.body.setStyleSheet("font-size:16px")
+        box.addWidget(self.body)
+        self.auto = QCheckBox(tr("Tipps beim Start anzeigen", "Show tips at startup"))
+        self.auto.setChecked(win.cfg.get("tips", True))
+        box.addWidget(self.auto)
+        self.back = button(tr("← Zurück", "← Back"), lambda: self.move_page(-1))
+        self.next = button("", lambda: self.move_page(1))
+        self.next.setDefault(True)
+        self.next.setStyleSheet(
+            "background:#1959b8;color:white;font-weight:bold;padding:10px 16px"
+        )
+        close = button(tr("Schließen", "Close"), self.reject)
+        for b in (close, self.back, self.next):
+            b.setFocusPolicy(Qt.StrongFocus)
+            b.setAutoDefault(False)
+        self.next.setDefault(True)
+        row(box, close, None, self.back, self.next)
+        self.move_page(0)
+
+    def move_page(self, step):
+        self.page += step
+        if self.page >= 2 * len(self.tips):
+            self.accept()
+            return
+        i, how = divmod(self.page, 2)
+        title, summary, steps = self.tips[i]
+        self.counter.setText(
+            tr(f"Tipp {i+1} von {len(self.tips)}", f"Tip {i+1} of {len(self.tips)}")
+            + "    /    "
+            + (
+                tr("So funktioniert’s", "How to use it")
+                if how
+                else tr("Wusstest du schon?", "Did you know?")
+            )
+        )
+        self.title.setText(title)
+        self.body.setText(steps if how else summary)
+        self.back.setEnabled(self.page > 0)
+        self.next.setText(
+            tr("Fertig", "Done")
+            if self.page == 2 * len(self.tips) - 1
+            else (
+                tr("Nächster Tipp →", "Next tip →") if how else tr("Weiter →", "Next →")
+            )
+        )
+
+
 class Sessions(QTabBar):
     def __init__(self):
         super().__init__()
@@ -305,6 +396,8 @@ class Terminal(QWidget):
         super().__init__()
         self.win, self.profile = win, profile
         self.history = History()
+        self.echo_timer = QTimer(self, singleShot=True)
+        self.echo_timer.timeout.connect(self.echo_timeout)
         self.offset = 0
         self.setMinimumSize(160, 90)
         self.saved_column = None
@@ -423,13 +516,30 @@ class Terminal(QWidget):
     def execute(self, code):
         if self.proc and not self.history.active:
             self.offset = 0
+            self.echo_timer.start(4000)
             self.send(self.history.begin(code))
             self.win.cards(True)
+
+    def echo_timeout(self):
+        if self.history.active and self.history.active.state == "pending":
+            self.stream.feed(self.history.flush_pending())
+            self.history.stop()
+            self.update()
+            if self.win.tabs.currentWidget() is self:
+                self.win.cards()
+                self.win.notice(
+                    tr(
+                        "Bash-Startmarke fehlt · Erfassung beendet",
+                        "Missing Bash marker · capture stopped",
+                    )
+                )
 
     def receive(self, data):
         self.saved_column = None
         active = self.history.active
         self.stream.feed(self.history.feed(data))
+        if not self.history.active or self.history.active.state != "pending":
+            self.echo_timer.stop()
         if active and self.win.tabs.currentWidget() is self:
             if not self.history.active:
                 self.win.cards(True)
@@ -659,7 +769,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.3.3")
+        self.setWindowTitle("Handlanger  •  0.3.4")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -669,8 +779,9 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.3.3"),
+            QLabel("0.3.4"),
             None,
+            button("?", self.show_tips),
             button("☼", self.theme),
             button(tr("Einstellungen", "Settings"), self.settings),
         )
@@ -749,6 +860,25 @@ class Window(QMainWindow):
         self.build()
         self.refresh()
         self.style_ui()
+
+    def show_tips(self, startup=False):
+        if startup and not self.cfg.get("tips", True):
+            return
+        previous = self.cfg.get("tip_version")
+        # A release can point at its featured tip. First use always starts at 1.
+        featured = {"0.3.4": 1}
+        first = (
+            featured.get("0.3.4", 0)
+            if startup and previous and previous != "0.3.4"
+            else 0
+        )
+        dialog = Tips(self, first)
+        dialog.adjustSize()
+        dialog.move(self.geometry().center() - dialog.rect().center())
+        dialog.exec()
+        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.3.4")
+        self.save()
+        dialog.deleteLater()
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -1133,7 +1263,10 @@ class Window(QMainWindow):
         self.refresh()
 
     def end_capture(self):
-        self.tabs.currentWidget().history.stop()
+        t = self.tabs.currentWidget()
+        t.stream.feed(t.history.flush_pending())
+        t.history.stop()
+        t.update()
         self.cards()
 
     def empty_cards(self):
@@ -1205,7 +1338,15 @@ class Window(QMainWindow):
             if item.clipped:
                 state += tr(" · gekürzt", " · truncated")
             title = QLabel(f"  #{n-index}    " + state)
-            title.setStyleSheet("color:#40b999;font-weight:bold;font-size:12px")
+            colors = (
+                ("#06734b", "#175abb", "#a45106", "#be2036")
+                if self.cfg.get("light")
+                else ("#58e2ad", "#73baff", "#ffb65c", "#ff8590")
+            )
+            color = colors[
+                {"0": 0, "pending": 1, "live": 1, "stopped": 2}.get(item.state, 3)
+            ]
+            title.setStyleSheet(f"color:{color};font-weight:bold;font-size:12px")
             v.addWidget(title)
             self.labels[item] = (title, None)
             for field in ("command", "output"):
@@ -1213,17 +1354,17 @@ class Window(QMainWindow):
                 if data is None:
                     continue
                 if field == "command":
-                    text = " ".join(data.split())
-                    caption = "❯  " + (
-                        text if len(text) < 30 else text[:17] + " … " + text[-9:]
-                    )
                     action = lambda item=item: (
                         self.copy(item.command) if item.command else None
                     )
                 else:
                     caption = tr("⧉  Ausgabe", "⧉  Output") + f"  ·  {len(data):,}"
                     action = lambda item=item: self.copy_output(item)
-                b = button(caption.replace("&", "&&"), action)
+                b = (
+                    CommandButton(data, action)
+                    if field == "command"
+                    else button(caption, action)
+                )
                 if field == "output":
                     self.labels[item] = (title, b)
                 b.setMinimumWidth(32)
@@ -1231,7 +1372,8 @@ class Window(QMainWindow):
                 b.setStyleSheet(
                     "text-align:left;padding:5px;font-family:monospace;font-size:12px"
                 )
-                b.setToolTip(tr("Kopieren", "Copy"))
+                if field == "output":
+                    b.setToolTip(tr("Kopieren", "Copy"))
                 delete = button(
                     "×",
                     lambda item=item, field=field: self.remove_field(t, item, field),
@@ -1357,5 +1499,6 @@ if __name__ == "__main__":
     )
     win = Window(path)
     win.show()
+    QTimer.singleShot(100, lambda: win.show_tips(True))
     with loop:
         loop.run_forever()

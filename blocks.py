@@ -28,6 +28,7 @@ class Block:
 
 class History:
     def __init__(self):
+        self.pending = []
         self.items = []
         self.active = None
         self.tail = ""
@@ -51,7 +52,13 @@ class History:
         marker = "builtin printf '\\036HL" + token + ":%s\\037' "
         return " " + marker + "B; builtin eval -- " + quoted + "; " + marker + '"$?"\r'
 
+    def flush_pending(self):
+        text = "".join(self.pending)
+        self.pending.clear()
+        return text
+
     def stop(self):
+        self.pending.clear()
         if self.active:
             self.active.append(self.tail)
             self.active.state = "stopped"
@@ -76,6 +83,9 @@ class History:
         visible = []
 
         def emit(s):
+            if self.active and self.active.state == "pending":
+                self.pending.append(s)
+                return
             visible.append(s)
             if self.active and self.active.state == "live":
                 self.active.append(s)
@@ -102,6 +112,26 @@ class History:
             data = data[match.end() :]
             state = match[1]
             if state == "B":
+                # Wait for the matching start sentinel before editing the echo.
+                # Only collapse the line bearing this command's random token.
+                echo = self.flush_pending()
+                token = self.prefix[1:-1]
+                pos = echo.find(token)
+                if pos >= 0:
+                    start = echo.rfind(" builtin printf", 0, pos)
+                    if start < 0:
+                        start = echo.rfind("\n", 0, pos) + 1
+                    end = echo.find("\n", echo.rfind(token))
+                    echo = echo[:start] + (
+                        echo[end + 1 :].replace("\x1b[?2004l\r", "\x1b[?2004l")
+                        if end >= 0
+                        else ""
+                    )
+                visible.append(echo)
+                if self.active.command:
+                    visible.append(
+                        self.active.command.rstrip("\n").replace("\n", "\r\n") + "\r\n"
+                    )
                 self.active.state = "live"
             else:
                 self.active.state = state

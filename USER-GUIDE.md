@@ -13,7 +13,7 @@ Click **New connection**. Enter a name, host, user and port (usually 22). Leave 
 ## Test command history
 
 1. At an empty Bash prompt, copy `uname -a && uptime && free -h && df -h /`. Press **Ctrl+Shift+V** for a preview or type into **Command / script …**.
-2. Verify the destination and text. Keep **Bash · capture as block** enabled and click **Execute**. A visible Bash line uses printf and eval to delimit output in the current shell. Nothing is installed on the server.
+2. Verify the destination and text. Keep **Bash · capture as block** enabled and click **Execute**. Handlanger shows the original script when it recognizes the start marker. The internal printf and eval line may still appear in remote shell history. Nothing is installed on the server.
 3. Click the command for the original editor text or **Output** for the current result. The number counts characters including formatting. **Ctrl+Alt+C** copies the newest output, including while a question is pending. Check for secrets before sharing.
 4. Each tab holds ten blocks in memory. Arrows navigate them. × removes one half and **Clear** removes all cards in that tab. Terminal contents, clipboard and remote history are independent.
 5. If the end marker is lost after an interrupt, use **Stop capture**. It only ends recording. Disable the Bash option for other shells.
@@ -31,3 +31,9 @@ Connect normally. Leave the key field empty for password plus code. SSH keyboard
 ## Active session
 
 The blue tab and border mark the input target. In split view the header also says ACTIVE. Click a header or terminal to switch. Colored session numbers remain stable when moving tabs and may be reused after closing. The dot shows connection status. Screenshots include only the terminal area.
+
+## Tips and previews
+
+Use ? to browse twelve tips. Next shows the steps for each tip. Uncheck Show tips at startup to disable the window on launch. Updates can feature a new tip first.
+
+Hover over a command to view its text. Green means success, blue means running, orange means capture stopped and red indicates an error. Exit shows the return code.

@@ -13,7 +13,7 @@ Klicke auf **Neue Verbindung**. Gib Name, Host, Benutzer und Port (meist 22) ein
 ## Befehlsverlauf testen
 
 1. Warte auf einen leeren Bash-Prompt. Kopiere `uname -a && uptime && free -h && df -h /`. Öffne mit **Strg+Umschalt+V** die Vorschau. Alternativ öffne **Befehl / Skript …** und gib den Text ein.
-2. Prüfe Zielserver und Inhalt. Lass **Bash · als Block erfassen** aktiv und klicke **Ausführen**. Der Block läuft in der aktuellen Bash. Handlanger ergänzt für diesen Aufruf eine sichtbare Bash-Zeile mit printf und eval. Die Steuermarkierungen trennen Ausgabe und Prompt. Keine Installation auf dem Server.
+2. Prüfe Zielserver und Inhalt. Lass **Bash · als Block erfassen** aktiv und klicke **Ausführen**. Der Block läuft in der aktuellen Bash. Handlanger blendet die interne Bash-Zeile mit printf und eval bei erkannter Startmarkierung aus und zeigt dein Skript. Im Verlauf der entfernten Shell kann die interne Zeile weiterhin auftauchen. Die Steuermarkierungen trennen Ausgabe und Prompt. Keine Installation auf dem Server.
 3. Klicke oben auf den Befehl für den ursprünglichen Editorinhalt oder auf **Ausgabe** für den aktuellen Text. Die Zahl gibt die erfassten Zeichen inklusive Formatierung an. **Strg+Alt+C** kopiert die jüngste Ausgabe. Das funktioniert auch während einer Rückfrage. Prüfe vor dem Weitergeben, ob die Ausgabe vertrauliche Daten enthält.
 4. Jeder Tab hält zehn Blöcke im Speicher. Die Pfeile verschieben die Ansicht. Das × entfernt eine Hälfte, **Leeren** alle Karten des Tabs. Terminal, Zwischenablage und serverseitiger Verlauf sind davon unabhängig.
 5. Bei fehlender Endmarkierung, etwa nach Strg+Umschalt+C, klicke **Erfassung beenden**. Das beendet nur die Aufzeichnung. In anderen Shells schalte die Bash-Option vor dem Ausführen aus.
@@ -31,3 +31,9 @@ Nur am leeren Prompt benutzen, niemals für Passwörter oder bei offenen Rückfr
 ## Aktive Sitzung erkennen
 
 Der blaue Tab und der blaue Rahmen zeigen das Ziel deiner Eingaben. Bei geteilter Ansicht steht zusätzlich AKTIV in der Kopfzeile. Ein Klick in die Kopfzeile oder ins Terminal wechselt die Sitzung. Die farbige Nummer bleibt beim Verschieben erhalten und kann nach dem Schließen wieder vergeben werden. Der kleine Punkt zeigt den Verbindungsstatus. Screenshots enthalten nur die Terminalfläche.
+
+## Tipps und Vorschau
+
+Das Fragezeichen öffnet die zwölf Tipps jederzeit. „Weiter“ zeigt die Schritte zum aktuellen Tipp. Deaktiviere „Tipps beim Start anzeigen“, um das Fenster beim Start auszublenden. Ein Update kann einen neuen Tipp zuerst anzeigen.
+
+Halte die Maus über einen Befehl, um den vollständigen Text zu sehen. Grün bedeutet Erfolg, Blau laufende Erfassung, Orange gestoppte Erfassung und Rot einen Fehler. Die Zahl nach Exit ist der Rückgabewert.

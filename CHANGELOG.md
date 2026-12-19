@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.4
+
+Show original scripts, colored status labels, adaptive command previews and twelve bilingual tips.
+
 # 0.3.3
 
 Highlight the active tab and pane in blue. Add stable colored session numbers and clickable split pane headers.

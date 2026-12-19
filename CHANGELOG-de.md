@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.4
+
+Originalskript im Terminal, farbige Statusanzeigen, variable Vorschau und zwölf zweisprachige Tipps.
+
 # 0.3.3
 
 Blauer aktiver Tab und Rahmen, farbige Sitzungsnummern und anklickbare Kopfzeilen in der geteilten Ansicht.
