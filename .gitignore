@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+.buildenv/
+settings.json
+*.ppk
+*.pem

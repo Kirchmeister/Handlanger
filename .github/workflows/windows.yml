@@ -1,0 +1,25 @@
+name: Windows preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: call Build-Windows.cmd
+        shell: cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Handlanger-0.1.0-Windows-x64
+          path: dist/Handlanger/
+          if-no-files-found: error
