@@ -4,7 +4,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, QEvent
 import handlanger as h
 from blocks import History
 
@@ -57,6 +57,21 @@ with TemporaryDirectory() as tmp:
                 widget.next.click()
             widget.next.click()
         assert widget.result() == 1
+
+    def save_options():
+        dialog = app.activeModalWidget()
+        dialog.findChild(h.QCheckBox).setChecked(True)
+        dialog.accept()
+
+    for _ in range(3):
+        QTimer.singleShot(60, save_options)
+        w.settings()
+    assert h.json.loads(w.path.read_text())["verify"]
+    h.QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert not any(
+        d.windowTitle() in ("Settings", "Einstellungen")
+        for d in w.findChildren(h.QDialog)
+    )
 
     def close_tip():
         box = app.activeModalWidget()

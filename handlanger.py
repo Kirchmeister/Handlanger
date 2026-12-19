@@ -1259,6 +1259,7 @@ class Window(QMainWindow):
             )
             self.save()
             self.apply_language(lang.currentIndex())
+        d.deleteLater()
 
     def apply_language(self, index):
         global de
