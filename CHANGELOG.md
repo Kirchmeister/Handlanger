@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.1
+
+Support multiple masked SSH keyboard-interactive prompts and a longer login timeout.
+
 # 0.3.0
 
 Includes groups, colors and split views planned for 0.2 plus Bash history with separate copy controls. Compatible with existing profiles.

@@ -23,3 +23,7 @@ Nur am leeren Prompt benutzen, niemals für Passwörter oder bei offenen Rückfr
 ## Sitzungen organisieren
 
 Über den Stift kannst du Gruppe und Farbe festlegen oder das Profil duplizieren. Klicke auf eine Gruppenüberschrift zum Einklappen. Mit **Duplizieren** öffnest du eine weitere Sitzung. **Teilen** ordnet zwei bis vier offene Sitzungen neben- oder übereinander an. Ziehe die Trennlinie zum Ändern der Größe. Ein Klick in ein Terminal aktiviert dessen Verlauf und Screenshot. **Teilen → Einzelansicht** lässt die übrigen Tabs offen. Rechtsklick auf einen Tab öffnet sein Menü.
+
+## Mehrstufige Anmeldung
+
+Öffne das Profil wie gewohnt. Für Passwort und Einmalcode lasse das Schlüsselfeld leer. Wenn der Server keyboard-interactive nutzt, erscheinen seine Fragen einzeln und verdeckt. Gib den aktuellen Authenticator-Code erst bei der entsprechenden Frage ein. Eine Schlüsselpassphrase entsperrt nur den lokalen Schlüssel. Die App speichert die Antworten nicht. Brich unerwartete Abfragen ab.

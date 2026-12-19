@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.1
+
+Mehrstufige SSH-Anmeldung mit verdeckten Serverabfragen und längerer Anmeldefrist.
+
 # 0.3.0
 
 Enthält die für 0.2 geplanten Gruppen, Farben und geteilten Ansichten sowie Bash-Verlauf mit separaten Kopierbuttons. Bestehende Profile bleiben verwendbar.

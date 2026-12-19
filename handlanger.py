@@ -1,4 +1,4 @@
-"""Handlanger 0.3.0 — desktop SSH client."""
+"""Handlanger 0.3.1 — desktop SSH client."""
 
 import asyncio
 from blocks import History
@@ -83,6 +83,45 @@ def connection_key(p):
     return f"{p['host'].lower()}:{p['port']}"
 
 
+class Login(asyncssh.SSHClient):
+    """Ask only when requested. Never reuse a password as a second factor."""
+
+    def __init__(self, ask_secret):
+        self.ask_secret = ask_secret
+        self.password_sent = False
+        self.interactive_started = False
+        self.cancelled = False
+
+    async def password_auth_requested(self):
+        if self.password_sent or self.cancelled:
+            return None
+        self.password_sent = True
+        value, ok = await self.ask_secret(False)
+        self.cancelled = not ok
+        return value if ok else None
+
+    def kbdint_auth_requested(self):
+        if self.interactive_started or self.cancelled:
+            return None
+        self.interactive_started = True
+        return ""
+
+    async def kbdint_challenge_received(self, name, instructions, lang, prompts):
+        answers = []
+        for prompt, _ in prompts:
+            question = "\n".join(
+                part for part in (name[:120], instructions[:600], prompt[:300]) if part
+            )
+            value, ok = await self.ask_secret(
+                False, question or tr("Antwort", "Response")
+            )
+            if not ok:
+                self.cancelled = True
+                return None
+            answers.append(value)
+        return answers
+
+
 async def verified(p, pins, confirm, save, secret):
     host, port = p["host"], p["port"]
     key = await asyncio.wait_for(
@@ -114,22 +153,33 @@ async def verified(p, pins, confirm, save, secret):
             return
         pins[name] = fp
         save()
-    pw, ok = await secret(bool(p["key"]))
-    if not ok:
-        return
-    keys = [asyncssh.read_private_key(p["key"], pw or None)] if p["key"] else None
-    return await asyncssh.connect(
-        host,
-        port,
-        username=p["user"],
-        config=None,
-        known_hosts=([key], [], []),
-        agent_path=None,
-        client_keys=keys,
-        password=None if keys else pw,
-        connect_timeout=25,
-        keepalive_interval=30,
-    )
+    keys = None
+    if p["key"]:
+        pw, ok = await secret(True)
+        if not ok:
+            return
+        keys = [asyncssh.read_private_key(p["key"], pw or None)]
+    login = Login(secret)
+    try:
+        return await asyncssh.connect(
+            client_factory=lambda: login,
+            kbdint_auth=True,
+            password_auth=not bool(keys),
+            host=host,
+            port=port,
+            username=p["user"],
+            config=None,
+            known_hosts=([key], [], []),
+            agent_path=None,
+            client_keys=keys,
+            connect_timeout=120,
+            login_timeout=110,
+            keepalive_interval=30,
+        )
+    except asyncssh.PermissionDenied:
+        if login.cancelled:
+            return
+        raise
 
 
 class Sessions(QTabBar):
@@ -453,14 +503,20 @@ class Terminal(QWidget):
         box.setDefaultButton(QMessageBox.No)
         return await self.dialog(box) == QMessageBox.Yes
 
-    async def secret(self, key):
+    async def secret(self, key, question=None):
         box = QInputDialog(self)
-        box.setWindowTitle(self.profile["name"])
+        box.setWindowTitle("SSH · " + self.profile["user"] + "@" + self.profile["host"])
         box.setLabelText(
             tr("Schlüsselpassphrase (optional)", "Key passphrase (optional)")
             if key
             else tr("Passwort", "Password")
         )
+        if question is not None:
+            clean = "".join(c for c in question if c.isprintable() or c == "\n")
+            box.setLabelText(tr("SSH-Server fragt", "SSH server prompt") + "\n" + clean)
+            for label in box.findChildren(QLabel):
+                label.setTextFormat(Qt.PlainText)
+                label.setWordWrap(True)
         box.setTextEchoMode(QLineEdit.Password)
         ok = await self.dialog(box)
         return box.textValue(), ok
@@ -519,7 +575,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.3.0")
+        self.setWindowTitle("Handlanger  •  0.3.1")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -529,7 +585,7 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.3.0"),
+            QLabel("0.3.1"),
             None,
             button("☼", self.theme),
             button(tr("Einstellungen", "Settings"), self.settings),

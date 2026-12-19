@@ -23,3 +23,7 @@ Never use the editor for passwords or at an input request. Direct typing, right-
 ## Organize sessions
 
 Use the pencil to set a group and color or duplicate a profile. Click group headings to collapse them. **Duplicate** opens another session. **Split** arranges two to four open sessions horizontally or vertically. Drag the divider to resize. Click a pane to select its history and screenshot target. **Split → Single pane** keeps the other tabs open. Right-click a tab for its menu.
+
+## Multi-factor login
+
+Connect normally. Leave the key field empty for password plus code. SSH keyboard-interactive questions appear separately with masked input. Enter the current authenticator code only when requested. A key passphrase unlocks the local key only. Answers are not saved. Cancel unexpected prompts.
