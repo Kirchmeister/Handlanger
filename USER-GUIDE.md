@@ -72,3 +72,22 @@ Enable **Verify transfers with SHA-256** in Settings or **Verify SHA-256** for o
 ## Key names
 
 When a name is taken, generation suggests an available numbered name. Check filename, fingerprint and destination when installing a public key. New entries use Handlanger- followed by the filename as the comment. Existing entries stay unchanged.
+
+## Changes in 0.7.0
+
+### AI profile and settings
+
+**AI profile** includes the installed version, Bash and SFTP workflow and the address of the latest guide. Choose **Compact version** for shorter profile fields. Local paths are optional in both formats. Copy the text again after updating. Handlanger never changes your chat settings.
+
+Windows folder fields in **Settings** use backslashes. **Open** opens the selected folder in Explorer even before you save it. **Cancel** discards your changes.
+
+### Confirmation and active capture
+
+Yes/no prompts start with **No** highlighted in blue. Tab and arrow keys change the selection. Enter confirms the highlighted answer and Esc declines. During capture, Ctrl+Shift+V and **Command / script** ask before switching. No preserves the capture. Yes retains previous output and opens the preview. The remote process continues. Wait for a free shell prompt before sending. A recognized password prompt blocks the editor. Answer it in the terminal first.
+
+### Tools
+
+- **Transfer history** shows up to 100 operations with local time, direction, local filename, status and verification outcome. A dash means no result was available. Recording starts enabled. Uncheck the option and confirm with OK to stop new entries. **Clear history** clears existing entries immediately after confirmation. The status bar reports declined transfers as cancelled.
+- **Authorized SSH keys** reads .ssh/authorized_keys in the active SFTP starting directory. Verify this is the account home. Select a row by fingerprint. Before removal, test alternative access in a second session and keep it open. Check the account, path, line and fingerprint before confirming. Only the selected entry is removed. Local private keys stay intact. Other entries or login methods may still grant access.
+- **Export profiles** writes connection details to a new JSON file. **Import profiles** previews the destinations. Click OK to append them. Duplicate names receive a number. Reassign private keys with the profile pencil. Independently verify unknown host fingerprints.
+- **Check for updates** compares your local version to the GitHub main branch README on request. The Actions link leads to Windows builds. A version may appear before its package is ready. No automatic installation takes place.

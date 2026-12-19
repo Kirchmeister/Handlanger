@@ -12,3 +12,9 @@ Detection relies on visible prompts. Remote terminal echo state is not reliably 
 Choose dedicated local transfer folders without untrusted writers. No background scan runs. Local path checks reject links but cannot protect against concurrent manipulation by local processes. Keep keys separate with restricted Windows permissions. Disconnects may leave temporary files. Replacing uploaded files creates a new file with new permissions and requires server POSIX rename. Verify the SFTP start directory is the account home before installing a key.
 
 The AI profile omits local paths by default. Review before sharing. SHA-256 compares the data stream with the staged file and does not establish file origin or trustworthiness.
+
+## Data and access in 0.7.0
+
+The local configuration retains up to 100 transfer records including filenames by default. Clear or disable recording in Tools. JSON profiles contain names, hosts, ports, users, colors and groups in plain text. They exclude key paths, private keys, passwords, host pins and history. Import trusted destinations only. The optional update check fetches the public README from raw.githubusercontent.com over HTTPS.
+
+Key management lists only recognized public keys and preserves unknown lines. Handlanger rereads the file to detect edits before replacement. There is no cross-client file lock. Avoid concurrent edits, back up the file and test alternate access first. Replacement requests mode 600, requires POSIX rename and can change custom file metadata. Use only on files you manage. Existing SSH sessions stay connected.

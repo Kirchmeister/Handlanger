@@ -1,8 +1,10 @@
 [English](README.md) · [Deutsch](README-de.md)
 
-# Handlanger 0.6.0 · Windows-Vorschau
+# Handlanger 0.7.0 · Windows-Vorschau
 
 SSH für den Desktop mit bis zu zehn Sitzungen. Du prüfst Skripte selbst und kannst Text oder ein Bild des aktuellen Terminals kopieren. Es gibt keine KI-Anbindung.
+
+KI-Profil in zwei Längen, Explorer-Schaltflächen, eindeutige Dialogauswahl, Rückfrage bei laufender Erfassung und Warnung bei Passworteingabe. Unter Extras findest du Übertragungsverlauf, autorisierte SSH-Schlüssel, Profilimport und -export sowie eine manuelle Versionsprüfung.
 
 [Installation](INSTALLATION-de.md) · [Bedienung](USER-GUIDE-de.md) · [Sicherheit](SECURITY-de.md) · [Ausblick](ROADMAP-de.md) · [Änderungen](CHANGELOG-de.md)
 

@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.7.0
+
+KI-Profil in zwei Längen, Explorer-Schaltflächen, eindeutige Dialogauswahl, Rückfrage bei laufender Erfassung und Warnung bei Passworteingabe. Unter Extras findest du Übertragungsverlauf, autorisierte SSH-Schlüssel, Profilimport und -export sowie eine manuelle Versionsprüfung.
+
 # 0.6.0
 
 KI-Profil zum Kopieren und optionale SHA-256-Prüfung vor dem Ersetzen von Dateien. Breitere Einstellungen, übersetzte Schaltflächen und eine einheitliche Einfügeanzeige. Freie Schlüsselnamen, verständliche Warnung bei Namenskonflikten und Schlüsselname in Bestätigung und Kommentar.

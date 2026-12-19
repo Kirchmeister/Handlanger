@@ -69,6 +69,7 @@ async def test():
                 return h.QMessageBox.Yes
             raise RuntimeError(box.text())
 
+        real_dialog = h.Terminal.dialog
         h.Terminal.dialog = answer
         w.show()
         w.open(p)
@@ -147,7 +148,39 @@ async def test():
             await asyncio.sleep(0.05)
             assert w.job is None
         assert (folder / "received").read_bytes() == b"demo"
-        print("SFTP GUI on existing SSH session passed")
+        assert [x["direction"] for x in w.cfg["transfers"]] == ["Download", "Upload"]
+        assert all(x["result"] == "done" for x in w.cfg["transfers"])
+        w.cfg["remember"] = False
+        w.record_transfer(("upload", "ignored", False), "cancel")
+        assert len(w.cfg["transfers"]) == 2
+        auth = Path(tmp) / ".ssh" / "authorized_keys"
+        auth.parent.mkdir()
+        original = key.export_public_key()
+        auth.write_bytes(original)
+
+        async def server_answer(term, box):
+            if isinstance(box, h.QMessageBox):
+                return h.QMessageBox.No
+            table = box.findChild(h.QTableWidget)
+            assert (
+                table.rowCount() == 1
+                and table.item(0, 2).text() == key.get_fingerprint()
+            )
+
+            def select():
+                table.selectRow(0)
+                box.accept()
+
+            h.QTimer.singleShot(50, select)
+            return await real_dialog(term, box)
+
+        h.Terminal.dialog = server_answer
+        w.server_keys()
+        await asyncio.wait_for(w.job, 10)
+        await asyncio.sleep(0.1)
+        assert auth.read_bytes() == original and w.job is None
+        h.Terminal.dialog = answer
+        print("SFTP GUI, history and declined remote key removal passed")
         t.send = send
         w.shot()
         assert QApplication.clipboard().image().width() >= t.width()

@@ -11,6 +11,11 @@ from contextlib import suppress
 from pathlib import Path, PureWindowsPath
 import asyncssh
 
+
+class Mismatch(IOError):
+    pass
+
+
 CHUNK = 65536
 PRIVATE = asyncssh.SFTPAttrs(permissions=0o600)
 
@@ -169,7 +174,7 @@ async def verify_stage(sftp, upload, stage, source, progress, total):
                     break
                 await asyncio.sleep(0)
     if done != total or source.digest() != check.digest():
-        raise IOError("SHA-256 mismatch / Prüfsummen verschieden")
+        raise Mismatch("SHA-256 mismatch / Prüfsummen verschieden")
 
 
 async def transfer(
@@ -283,3 +288,159 @@ async def install_public(sftp, key, name):
             + b"\n"
         )
     return True
+
+
+def profile_data(profiles):
+    """Allowlist portable fields, never load paths or trust material."""
+    if type(profiles) is not list or len(profiles) > 1000:
+        raise ValueError("Invalid profiles / Ungültige Profile")
+    clean = []
+    for p in profiles:
+        if type(p) is not dict:
+            raise ValueError("Invalid profile / Ungültiges Profil")
+        item = {k: p.get(k, "") for k in ("name", "user", "host", "group")}
+        if any(
+            type(v) is not str or len(v) > 512 or not v.isprintable()
+            for v in item.values()
+        ) or not all(item[k].strip() for k in ("name", "host", "user")):
+            raise ValueError(
+                "Check name, host and user / Name, Host und Benutzer prüfen"
+            )
+        port = p.get("port")
+        color = p.get("color", "#41b798")
+        if (
+            type(port) is not int
+            or not 1 <= port <= 65535
+            or not isinstance(color, str)
+            or not re.fullmatch("#[0-9a-fA-F]{6}", color)
+        ):
+            raise ValueError("Invalid port or color / Port oder Farbe ungültig")
+        clean.append(dict(item, port=port, color=color))
+    return clean
+
+
+def import_profiles(data, existing):
+    import json
+
+    doc = json.loads(data)
+    if type(doc) is not dict or doc.get("format") != "Handlanger-profiles-1":
+        raise ValueError("Invalid profile file / Ungültige Profildatei")
+    names = {p["name"].casefold() for p in existing}
+    items = profile_data(doc.get("profiles"))
+    for item in items:
+        base = item["name"]
+        n = 1
+        while item["name"].casefold() in names:
+            n += 1
+            suffix = f" ({n})"
+            item["name"] = base[: 512 - len(suffix)] + suffix
+        names.add(item["name"].casefold())
+        item["key"] = ""
+    return items
+
+
+def export_profiles(profiles):
+    import json
+
+    return json.dumps(
+        dict(format="Handlanger-profiles-1", profiles=profile_data(profiles)),
+        indent=2,
+        ensure_ascii=False,
+    )
+
+
+def version_tuple(text):
+    if not re.fullmatch(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}", text):
+        raise ValueError("Invalid version / Ungültige Version")
+    return tuple(map(int, text.split(".")))
+
+
+def github_version():
+    import urllib.request
+
+    url = "https://raw.githubusercontent.com/Kirchmeister/Handlanger/main/README.md"
+    with urllib.request.urlopen(url, timeout=10) as response:
+        header = response.read(4096).decode("utf-8")
+    match = re.search(r"^# Handlanger ([0-9.]+) ", header, re.M)
+    version = match[1] if match else ""
+    version_tuple(version)
+    return version
+
+
+async def key_file(sftp):
+    home = await sftp.realpath(".")
+    folder = home.rstrip("/") + "/.ssh"
+    path = folder + "/authorized_keys"
+    if not await remote_stat(sftp, folder, stat.S_ISDIR) or not await remote_stat(
+        sftp, path
+    ):
+        return path, b""
+    async with sftp.open(path, "rb") as src:
+        data = await src.read(4 * 1024 * 1024 + 1)
+    if len(data) > 4 * 1024 * 1024:
+        raise ValueError("authorized_keys > 4 MiB")
+    return path, data
+
+
+def key_rows(data):
+    """Keep original byte offsets by line number. Skip unknown lines."""
+    rows = []
+    for index, line in enumerate(data.split(b"\n")):
+        line = line.lstrip(b" \t")
+        if not line or line.startswith(b"#"):
+            continue
+        # The optional options field can contain quoted spaces.
+        quoted = escaped = False
+        for i, c in enumerate(line):
+            if escaped:
+                escaped = False
+            elif c == 92 and quoted:
+                escaped = True
+            elif c == 34:
+                quoted = not quoted
+            elif not quoted and c in (9, 32):
+                break
+        else:
+            continue
+        for candidate in (line, line[i:].lstrip(b" \t")):
+            fields = candidate.split(None, 2)
+            if len(fields) < 2:
+                continue
+            try:
+                key = asyncssh.import_public_key(b" ".join(fields[:2]))
+                if key.export_public_key().split()[:2] != fields[:2]:
+                    continue
+            except (ValueError, asyncssh.KeyImportError):
+                continue
+            note = fields[2].decode("utf8", "replace") if len(fields) > 2 else ""
+            note = "".join(c for c in note if c.isprintable())
+            rows.append((index, key.get_fingerprint(), note))
+            break
+    return rows
+
+
+async def remove_key(sftp, path, original, row):
+    if row not in key_rows(original) or await key_file(sftp) != (path, original):
+        raise ValueError(
+            "File changed. Reload keys / Datei geändert. Schlüssel neu laden"
+        )
+    lines = original.split(b"\n")
+    del lines[row[0]]
+    updated = b"\n".join(lines)
+    stage = path + ".handlanger-" + secrets.token_hex(12)
+    created = False
+    try:
+        async with sftp.open(stage, "xb", attrs=PRIVATE) as out:
+            created = True
+            await out.write(updated)
+        async with sftp.open(stage, "rb") as src:
+            if await src.read(len(updated) + 1) != updated:
+                raise IOError("Verification failed / Prüfung fehlgeschlagen")
+        if await key_file(sftp) != (path, original):
+            raise ValueError("File changed / Datei geändert")
+        await sftp.posix_rename(stage, path)
+        created = False
+    finally:
+        if created:
+            with suppress(Exception):
+                await sftp.remove(stage)

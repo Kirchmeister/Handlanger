@@ -21,7 +21,16 @@ with TemporaryDirectory() as tmp:
         )
         assert "private/" not in h.profile_text(cfg)
         assert "hidden" not in h.profile_text(cfg, True)
-        assert "@DOWNLOAD = C:/private/Download" in h.profile_text(cfg, True)
+        assert "@DOWNLOAD = " + h.QDir.toNativeSeparators(
+            cfg["download"]
+        ) in h.profile_text(cfg, True)
+        compact = h.profile_text(cfg, False, True)
+        assert (
+            len(compact) < len(h.profile_text(cfg))
+            and h.VERSION in compact
+            and "AI-INSTRUCTIONS.md" in compact
+        )
+        assert "private" not in compact.split("@DOWNLOAD/file")[-1]
 
         def preview():
             dialog = app.activeModalWidget()
@@ -38,11 +47,16 @@ with TemporaryDirectory() as tmp:
         def question():
             box = app.activeModalWidget()
             labels.append(box.defaultButton().text())
-            box.defaultButton().click()
+            from PySide6.QtTest import QTest
+
+            QTest.keyClick(box, h.K.Key_Left)
+            labels.append(box.defaultButton().text())
+            QTest.keyClick(box, h.K.Key_Right)
+            QTest.keyClick(box, h.K.Key_Return)
 
         QTimer.singleShot(60, question)
         assert not h.ask(w, "Test?")
-        assert labels == [h.tr("Nein", "No")]
+        assert labels == [h.tr("Nein", "No"), h.tr("Ja", "Yes")]
         d, f, b = w.form("Test")
         assert b.button(h.QDialogButtonBox.Cancel).text() == h.tr("Abbrechen", "Cancel")
         d.deleteLater()
@@ -140,3 +154,35 @@ with TemporaryDirectory() as tmp:
             title == widget.text() for widget, _, _ in w.translated
         )
     print("Hover, language change and localized guide passed")
+
+    t.proc = object()
+    orig = h.ask
+    warnings = []
+    w.warning = warnings.append
+    h.ask = lambda *_: False
+    active = t.history.active
+    assert active
+    w.script(True)
+    assert t.history.active is active
+    h.ask = lambda *_: True
+
+    def cancel_editor():
+        box = app.activeModalWidget()
+        box.reject()
+
+    QTimer.singleShot(60, cancel_editor)
+    w.script(True)
+    assert active.state == "stopped" and not t.history.active
+    t.history.begin("example")
+    active = t.history.active
+    t.locked = True
+    w.script(True)
+    assert not t.history.active and warnings and active.state == "stopped"
+    t.locked = False
+    h.ask = orig
+    w.record_transfer(("upload", "example", True), "cancel")
+    assert w.cfg["transfers"][0]["result"] == "cancel" and "Upload" in w.message.text()
+    QTimer.singleShot(60, lambda: app.activeModalWidget().reject())
+    w.transfer_history()
+    t.proc = None
+    print("Capture question, password guard, compact profile and history passed")

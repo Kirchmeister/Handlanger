@@ -72,3 +72,22 @@ Aktiviere **Übertragungen mit SHA-256 prüfen** in den Einstellungen oder **SHA
 ## Schlüsselnamen
 
 Ist ein Name belegt, schlägt Handlanger beim Erzeugen eine freie Nummer vor. Prüfe beim Übertragen Dateiname, Fingerabdruck und Ziel. Neue Einträge erhalten den Kommentar Handlanger- gefolgt vom Dateinamen. Vorhandene Einträge bleiben unverändert.
+
+## Neuerungen in 0.7.0
+
+### KI-Profil und Einstellungen
+
+**KI-Profil** zeigt die installierte Version, den Ablauf für Bash und SFTP sowie die Adresse der aktuellen Anleitung. Wähle **Kompaktversion** für kurze Profilfelder. Lokale Pfade bleiben in beiden Varianten optional. Nach einem Update kannst du den Text neu kopieren. Handlanger ändert keine Chat-Einstellungen.
+
+Unter **Einstellungen** zeigt Windows Ordner mit Backslashes an. **Öffnen** ruft den markierten Ordner im Explorer auf, auch wenn du die Auswahl noch nicht gespeichert hast. Mit **Abbrechen** verwirfst du die Änderungen.
+
+### Rückfragen und laufende Erfassung
+
+Bei Ja/Nein-Fragen ist zuerst **Nein** blau. Tab und Pfeiltasten wechseln die Auswahl. Enter bestätigt die markierte Antwort, Esc lehnt ab. Bei einer laufenden Erfassung fragen Strg+Umschalt+V und **Befehl / Skript** vor dem Wechsel nach. Nein erhält die Erfassung. Ja behält die bisherige Ausgabe und öffnet die Vorschau. Der Serverprozess läuft weiter. Warte vor dem Senden auf den freien Shell-Prompt. Bei erkannter Passworteingabe bleibt der Editor gesperrt. Beantworte zuerst die Anfrage im Terminal.
+
+### Extras
+
+- **Übertragungsverlauf** zeigt bis zu 100 Vorgänge mit lokaler Uhrzeit, Richtung, lokalem Dateinamen, Status und Ergebnis der Prüfsummenprüfung. Ein Strich bedeutet, dass kein Ergebnis vorliegt. Die Speicherung ist anfangs aktiv. Entferne den Haken und bestätige mit OK, um weitere Aufzeichnungen zu stoppen. **Verlauf leeren** löscht die Liste nach Bestätigung sofort. Abgelehnte Übertragungen erscheinen als abgebrochen in der Statusleiste.
+- **Autorisierte SSH-Schlüssel** liest .ssh/authorized_keys im SFTP-Startverzeichnis der aktiven Sitzung. Prüfe, dass es das Benutzer-Home ist. Wähle eine Zeile anhand des Fingerabdrucks. Prüfe vor dem Entfernen einen alternativen Zugang in einer zweiten Sitzung und lass diese geöffnet. Bestätige erst nach Kontrolle von Konto, Pfad, Zeile und Fingerabdruck. Nur der ausgewählte Eintrag wird entfernt. Der private Schlüssel bleibt lokal. Mehrfache Einträge oder andere Anmeldeverfahren können weiter Zugriff erlauben.
+- **Profile exportieren** schreibt Verbindungsdaten in eine neue JSON-Datei. **Profile importieren** zeigt die Ziele zur Prüfung an. Mit OK fügst du sie hinzu. Namenskonflikte erhalten eine Nummer. Weise private Schlüssel anschließend über den Profilstift neu zu. Prüfe unbekannte Server-Fingerabdrücke unabhängig.
+- **Auf Updates prüfen** vergleicht auf Klick die lokale Version mit der Versionsangabe im README auf GitHub im Zweig main. Über den Link zu Actions erreichst du die Windows-Builds. Eine neue Versionsangabe kann vor dem fertigen Paket erscheinen. Es erfolgt keine automatische Installation.

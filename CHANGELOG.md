@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.7.0
+
+Two AI profile lengths, Explorer buttons, highlighted dialog choices, capture confirmation and a password prompt guard. Tools includes transfer history, authorized SSH keys, profile import and export and a manual version check.
+
 # 0.6.0
 
 Copyable AI profile instructions and optional SHA-256 verification before replacing files. Wider settings, localized buttons and one paste indicator. Available key names, clearer collision warnings and filenames in key confirmations and comments.

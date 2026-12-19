@@ -14,6 +14,27 @@ class Local(asyncssh.SSHServer):
 
 
 async def check(root):
+    profile = dict(
+        name="Demo",
+        user="user",
+        host="server",
+        port=22,
+        password="never-copy",
+        key="/secret",
+        pins="secret",
+    )
+    data = ops.export_profiles([profile])
+    assert "secret" not in data and "never-copy" not in data and '"key"' not in data
+    restored = ops.import_profiles(data, [profile])
+    assert restored[0]["name"] == "Demo (2)" and restored[0]["key"] == ""
+    assert ops.version_tuple("0.10.0") > ops.version_tuple("0.7.0")
+    from unittest.mock import patch
+    from io import BytesIO
+
+    with patch(
+        "urllib.request.urlopen", return_value=BytesIO(b"# Handlanger 0.8.0 preview")
+    ):
+        assert ops.github_version() == "0.8.0"
     remote = root / "server"
     remote.mkdir()
     key = ops.generate(root / "keys", "example", "temporary")
@@ -133,6 +154,36 @@ async def check(root):
                 assert not await ops.install_public(sftp, pub, "test_2026")
                 assert auth.read_bytes().startswith(b"# keep me\nssh-ed25519 ")
                 assert len(auth.read_bytes().splitlines()) == 2
+                other = host.export_public_key().strip() + b" backup"
+                original = (
+                    b'# untouched\r\ncommand="echo hello",no-pty '
+                    + other
+                    + b"\r\n"
+                    + auth.read_bytes()
+                    + b"unknown line"
+                )
+                auth.write_bytes(original)
+                path, old = await ops.key_file(sftp)
+                entries = ops.key_rows(old)
+                assert len(entries) == 2 and entries[0][1] == host.get_fingerprint()
+                assert entries[1][2] == "Handlanger-test_2026"
+                auth.write_bytes(original + b" change")
+                try:
+                    await ops.remove_key(sftp, path, old, entries[1])
+                    assert False
+                except ValueError:
+                    pass
+                assert auth.read_bytes() == original + b" change"
+                auth.write_bytes(original)
+                await ops.remove_key(sftp, path, original, entries[1])
+                assert auth.read_bytes() == b"\n".join(
+                    line
+                    for line in original.split(b"\n")
+                    if not line.startswith(b"ssh-ed25519 ")
+                )
+                print(
+                    "Profile filtering, version lookup, authorized key removal and change detection passed"
+                )
     print(
         "SFTP round trip, overwrite, cancellation, path checks and Ed25519 installation passed"
     )
