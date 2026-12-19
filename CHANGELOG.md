@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.0
+
+Includes groups, colors and split views planned for 0.2 plus Bash history with separate copy controls. Compatible with existing profiles.
+
 # 0.1.2
 
 Include bcrypt for encrypted OpenSSH keys and test Ed25519 login.

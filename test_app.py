@@ -1,4 +1,7 @@
 import asyncio
+import os
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from pathlib import Path
 import tempfile
 import asyncssh
@@ -119,14 +122,38 @@ async def test():
         for _ in range(100):
             if second.task.done() or "Ready" in "".join(second.screen.display):
                 break
-            await asyncio.sleep(.05)
+            await asyncio.sleep(0.05)
         if second.task.done():
             await second.task
         assert "Ready" in "".join(second.screen.display)
         assert not t.task.done()
         print("Encrypted Ed25519 login in second tab passed")
+        w.split(2, Qt.Horizontal)
+        await asyncio.sleep(0.1)
+        assert t.isVisible() and second.isVisible()
+        t.setFocus()
+        await asyncio.sleep(0.1)
+        assert w.tabs.currentWidget() is t
+        t.history.begin("example")
+        marker = t.history.prefix
+        t.receive(marker + "B\x1fQuestion?")
+        w.cards()
+        w.copy_output(t.history.active)
+        assert QApplication.clipboard().text() == "Question?"
+        t.receive("answer" + marker + "0\x1f")
+        assert t.history.items[0].text() == "Question?answer"
+        assert not second.history.items
+        w.split(2, Qt.Vertical)
+        await asyncio.sleep(0.1)
+        assert t.isVisible() and second.isVisible()
+        w.tabs.setCurrentIndex(1)
+        assert not w.cardbox.isVisible()
+        w.split(0, Qt.Horizontal)
+        assert not t.isVisible()
         w.close_tab(1)
         w.close_tab(0)
+        w.clear()
+        w.close()
         await asyncio.sleep(0.1)
         listener.close()
         await listener.wait_closed()
@@ -135,6 +162,7 @@ async def test():
 
 if __name__ == "__main__":
     app = QApplication([])
+    app.setQuitOnLastWindowClosed(False)
     with QEventLoop(app) as loop:
         asyncio.set_event_loop(loop)
         loop.run_until_complete(test())

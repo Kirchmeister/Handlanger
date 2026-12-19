@@ -5,7 +5,21 @@
 Click **New connection**. Enter a name, host, user and port (usually 22). Leave the private key field empty for password login or choose an OpenSSH private key. Click OK, then the server. Compare the fingerprint with a trusted source before accepting. A second click opens an independent session. Edit with the pencil. Double-click a tab to rename it.
 
 - Right-click or Ctrl+V pastes a single line without pressing Enter. A repeat before Enter asks for confirmation even if the text changed. Never paste secrets into visible prompts.
-- **Script** opens a visible editor for trusted commands at a shell prompt. Review every line. Execute sends the text to the interactive shell. Avoid interactive scripts, tabs or untrusted code.
+- **Command / script …** opens a visible editor for trusted commands at a shell prompt. Review every line. Execute sends the text to the interactive shell. Avoid interactive scripts, tabs or untrusted code.
 - Drag to select and press Ctrl+C to copy. Without a selection Ctrl+C only shows a hint. Use Ctrl+Shift+C to interrupt. Scroll with the wheel.
 - **Screenshot** copies only the visible terminal. Paste into your destination before the timeout. Settings controls expiry and the language after restart. The sun toggles the theme.
 - The close confirmation covers active sessions. A lost session can reconnect in place. A remote command may continue after disconnect.
+
+## Test command history
+
+1. At an empty Bash prompt, copy `uname -a && uptime && free -h && df -h /`. Press **Ctrl+Shift+V** for a preview or type into **Command / script …**.
+2. Verify the destination and text. Keep **Bash · capture as block** enabled and click **Execute**. A visible Bash line uses printf and eval to delimit output in the current shell. Nothing is installed on the server.
+3. Click the command for the original editor text or **Output** for the current result. The number counts characters including formatting. **Ctrl+Alt+C** copies the newest output, including while a question is pending. Check for secrets before sharing.
+4. Each tab holds ten blocks in memory. Arrows navigate them. × removes one half and **Clear** removes all cards in that tab. Terminal contents, clipboard and remote history are independent.
+5. If the end marker is lost after an interrupt, use **Stop capture**. It only ends recording. Disable the Bash option for other shells.
+
+Never use the editor for passwords or at an input request. Direct typing, right-click and Ctrl+V do not create cards. Concurrent output can be included. Capture is limited to two million characters per result. Full-screen tools and overwritten lines can differ from the displayed image.
+
+## Organize sessions
+
+Use the pencil to set a group and color or duplicate a profile. Click group headings to collapse them. **Duplicate** opens another session. **Split** arranges two to four open sessions horizontally or vertically. Drag the divider to resize. Click a pane to select its history and screenshot target. **Split → Single pane** keeps the other tabs open. Right-click a tab for its menu.

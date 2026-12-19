@@ -1,6 +1,15 @@
-"""Handlanger 0.1.2 — desktop SSH client."""
+"""Handlanger 0.3.0 — desktop SSH client."""
 
 import asyncio
+from blocks import History
+from PySide6.QtWidgets import (
+    QTabBar,
+    QMenu,
+    QColorDialog,
+    QCheckBox,
+    QFrame,
+    QSizePolicy,
+)
 import json
 import sys
 import ctypes
@@ -9,7 +18,7 @@ from pathlib import Path
 import asyncssh
 import pyte
 from PySide6.QtCore import Qt, QTimer, QLocale, QMimeData, QStandardPaths
-from PySide6.QtGui import QFont, QPainter, QColor, QFontMetrics
+from PySide6.QtGui import QIcon, QPixmap, QFont, QPainter, QColor, QFontMetrics
 from PySide6.QtWidgets import (
     QApplication,
     QWidget,
@@ -123,10 +132,69 @@ async def verified(p, pins, confirm, save, secret):
     )
 
 
+class Sessions(QTabBar):
+    def __init__(self):
+        super().__init__()
+        self.setExpanding(False)
+        self.setUsesScrollButtons(True)
+        self.setElideMode(Qt.ElideRight)
+        self.panes = QSplitter()
+        self.panes.setChildrenCollapsible(False)
+        self.mode = 0
+        self.views = []
+
+    def addTab(self, t, name):
+        t.hide()
+        self.panes.addWidget(t)
+        i = super().addTab(name)
+        self.setTabData(i, t)
+        return i
+
+    def widget(self, i):
+        return self.tabData(i) if i >= 0 else None
+
+    def currentWidget(self):
+        return self.widget(self.currentIndex())
+
+    def removeTab(self, i):
+        t = self.widget(i)
+        t.hide()
+        self.views = [v for v in self.views if v is not t]
+        super().removeTab(i)
+
+    def arrange(self):
+        current = self.currentWidget()
+        self.panes.setVisible(bool(current))
+        if not current:
+            return
+        pool = [self.widget(i) for i in range(self.count())]
+        pool = [t for t in pool if t]
+        size = min(len(pool), self.mode or 1)
+        views = [t for t in self.views if t in pool][:size]
+        if current not in views:
+            views = views[: size - 1] + [current]
+        views += [t for t in pool if t not in views][: size - len(views)]
+        if views != self.views:
+            self.views = views
+            for t in pool:
+                t.setVisible(t in views)
+            self.panes.setSizes(
+                [
+                    1000 if self.panes.widget(i) in views else 0
+                    for i in range(self.panes.count())
+                ]
+            )
+        for t in pool:
+            t.update()
+
+
 class Terminal(QWidget):
     def __init__(self, win, profile):
         super().__init__()
         self.win, self.profile = win, profile
+        self.history = History()
+        self.offset = 0
+        self.setMinimumSize(160, 90)
         self.screen = pyte.HistoryScreen(80, 24, history=2000)
         self.stream = pyte.Stream(self.screen)
         self.proc = self.task = None
@@ -149,7 +217,20 @@ class Terminal(QWidget):
         cols, lines = max(2, (self.width() - 20) // self.cw), max(
             2, (self.height() - 16) // self.ch
         )
-        self.screen.resize(lines, cols)
+        # pyte normally discards the first rows even when the bottom is empty.
+        s = self.screen
+        if lines < s.lines:
+            shift = max(0, s.cursor.y - lines + 1)
+            for i in range(shift):
+                s.history.top.append(s.buffer[i])
+            visible = [s.buffer[i + shift] for i in range(lines)]
+            s.buffer.clear()
+            s.buffer.update(enumerate(visible))
+            s.cursor.y -= shift
+            s.lines = lines
+            s.set_margins()
+        s.resize(lines, cols)
+        s.cursor.x = min(s.cursor.x, cols - 1)
         if self.proc:
             self.proc.change_terminal_size(cols, lines)
         self.selection = None
@@ -194,7 +275,34 @@ class Terminal(QWidget):
                 )
             else:
                 painter.drawRect(x, y, self.cw - 1, self.ch - 1)
+        if self.win.tabs.currentWidget() is self:
+            painter.setPen(QColor(self.profile.get("color", "#54dbbb")))
+            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
         painter.end()
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        tabs = self.win.tabs
+        for i in range(tabs.count()):
+            if tabs.widget(i) is self:
+                tabs.setCurrentIndex(i)
+                break
+
+    def execute(self, code):
+        if self.proc and not self.history.active:
+            self.offset = 0
+            self.send(self.history.begin(code))
+            self.win.cards(True)
+
+    def receive(self, data):
+        active = self.history.active
+        self.stream.feed(self.history.feed(data))
+        if active and self.win.tabs.currentWidget() is self:
+            if not self.history.active:
+                self.win.cards(True)
+            elif not self.win.repaint_cards.isActive():
+                self.win.repaint_cards.start(200)
+        self.update()
 
     def point(self, e):
         s = self.screen
@@ -260,6 +368,13 @@ class Terminal(QWidget):
     def keyPressEvent(self, e):
         key, mod = e.key(), e.modifiers()
         if key in (K.Key_Control, K.Key_Shift, K.Key_Alt, K.Key_Meta, K.Key_AltGr):
+            return
+        if mod & CTRL and mod & SHIFT and key == K.Key_V:
+            self.win.script(True)
+            return
+        if mod & CTRL and mod & Qt.AltModifier and key == K.Key_C:
+            if self.history.items:
+                self.win.copy_output(self.history.items[0])
             return
         if mod & CTRL and key == K.Key_C:
             if mod & SHIFT:
@@ -373,8 +488,7 @@ class Terminal(QWidget):
             self.status = tr("Verbunden", "Connected")
             self.win.refresh()
             while data := await self.proc.stdout.read(8192):
-                self.stream.feed(data)
-                self.update()
+                self.receive(data)
                 await asyncio.sleep(0.005)
         except Exception as exc:
             box = QMessageBox(
@@ -387,6 +501,7 @@ class Terminal(QWidget):
             box.setTextFormat(Qt.PlainText)
             await self.dialog(box)
         finally:
+            self.history.stop()
             self.proc = None
             if conn:
                 conn.close()
@@ -404,7 +519,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.1.2")
+        self.setWindowTitle("Handlanger  •  0.3.0")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -414,7 +529,7 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.1.2"),
+            QLabel("0.3.0"),
             None,
             button("☼", self.theme),
             button(tr("Einstellungen", "Settings"), self.settings),
@@ -434,18 +549,47 @@ class Window(QMainWindow):
         row(
             panel,
             self.info,
-            None,
             button(tr("Neu verbinden", "Reconnect"), self.retry),
-            button(tr("Skript …", "Script …"), self.script),
+            button(tr("Befehl / Skript …", "Command / script …"), self.script),
             button("▣  Screenshot", self.shot),
         )
-        self.tabs = QTabWidget()
+        self.tabs = Sessions()
+        self.tabs.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tabs.customContextMenuRequested.connect(self.tab_menu)
+        self.repaint_cards = QTimer(self, singleShot=True)
+        self.repaint_cards.timeout.connect(self.live_labels)
+        self.labels = {}
+        self.cardbox = QWidget()
+        self.cardbox.setFixedHeight(110)
+        self.cardlayout = QHBoxLayout(self.cardbox)
+        self.cardlayout.setContentsMargins(0, 0, 0, 0)
+        self.info.setMinimumWidth(60)
+        self.info.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.tabs.setMovable(True)
         self.tabs.setTabsClosable(True)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.tabBarDoubleClicked.connect(self.rename)
         self.tabs.currentChanged.connect(self.refresh)
         panel.addWidget(self.tabs)
+        self.tools = QWidget()
+        tools = QVBoxLayout(self.tools)
+        tools.setContentsMargins(0, 0, 0, 0)
+        self.counter = QLabel()
+        self.finish = button(tr("Erfassung beenden", "Stop capture"), self.end_capture)
+        row(
+            tools,
+            self.counter,
+            button("‹", lambda: self.page(1)),
+            button("›", lambda: self.page(-1)),
+            button(tr("Leeren", "Clear"), self.empty_cards),
+            None,
+            self.finish,
+            button(tr("Teilen", "Split"), self.split_menu),
+            button(tr("Duplizieren", "Duplicate"), self.duplicate),
+        )
+        panel.addWidget(self.tools)
+        panel.addWidget(self.cardbox)
+        panel.addWidget(self.tabs.panes, 1)
         self.welcome = QLabel(
             tr(
                 "Neue Verbindung anlegen oder links einen Server auswählen.",
@@ -458,6 +602,8 @@ class Window(QMainWindow):
         row(layout, QLabel("SSH   /   UTF-8"), None, self.message)
         self.expiry = QTimer(self, singleShot=True)
         self.expiry.timeout.connect(self.clear)
+        self.countdown = QTimer(self)
+        self.countdown.timeout.connect(self.tick)
         self.owned = None
         QApplication.clipboard().dataChanged.connect(self.changed)
         self.build()
@@ -498,13 +644,33 @@ class Window(QMainWindow):
         row(
             box, QLabel(tr("VERBINDUNGEN", "CONNECTIONS")), None, button("+", self.edit)
         )
+        groups = {}
         for p in self.profiles:
+            group = p.get("group") or tr("Allgemein", "General")
+            if group not in groups:
+                head = button("▾  " + group, lambda: None)
+                head.setCheckable(True)
+                body = QWidget()
+                body_layout = QVBoxLayout(body)
+                body_layout.setContentsMargins(0, 0, 0, 0)
+                head.toggled.connect(body.setHidden)
+                head.toggled.connect(
+                    lambda checked, h=head, g=group: h.setText(
+                        ("▸  " if checked else "▾  ") + g
+                    )
+                )
+                box.addWidget(head)
+                box.addWidget(body)
+                groups[group] = body_layout
             b = button(
                 p["name"] + "\n" + p["user"] + "@" + p["host"] + ":" + str(p["port"]),
                 lambda p=p: self.open(p),
             )
             b.setObjectName("host")
-            row(box, b, button("✎", lambda p=p: self.edit(p)))
+            b.setStyleSheet("border-left:3px solid " + p.get("color", "#41b798"))
+            pen = button("✎", lambda p=p: self.edit(p))
+            pen.setFixedWidth(36)
+            row(groups[group], b, pen)
         box.addWidget(button(tr("+ Neue Verbindung", "+ New connection"), self.edit))
         box.addStretch()
         self.side.setWidget(w)
@@ -540,7 +706,7 @@ class Window(QMainWindow):
             self.cfg.update(lang=lang.currentIndex(), seconds=seconds.value())
             self.save()
 
-    def edit(self, p=None):
+    def edit(self, p=None, clone=False):
         d, f, b = self.form(tr("Verbindung", "Connection"))
         fields = {}
         for name, label in zip(
@@ -558,6 +724,22 @@ class Window(QMainWindow):
             )
             f.addRow(label, fields[name])
 
+        group = QLineEdit((p or {}).get("group", ""))
+        f.addRow(tr("Gruppe", "Group"), group)
+        color = button((p or {}).get("color", "#41b798"), lambda: None)
+
+        def select_color():
+            c = QColorDialog.getColor(QColor(color.text()), d)
+            if c.isValid():
+                color.setText(c.name())
+                color.setStyleSheet("border-left:12px solid " + c.name())
+
+        color.clicked.connect(select_color)
+        f.addRow(tr("Farbe", "Color"), color)
+        if clone:
+            fields["name"].setText(fields["name"].text() + tr(" Kopie", " copy"))
+            p = None
+
         def choose():
             path = QFileDialog.getOpenFileName(d)[0]
             if path:
@@ -573,6 +755,13 @@ class Window(QMainWindow):
                     self.build()
                     d.reject()
 
+            def duplicate_profile():
+                d.reject()
+                self.edit(p, True)
+
+            f.addRow(
+                button(tr("Profil duplizieren", "Duplicate profile"), duplicate_profile)
+            )
             f.addRow(button(tr("Profil löschen", "Delete profile"), delete))
         f.addRow(b)
         while d.exec():
@@ -584,6 +773,7 @@ class Window(QMainWindow):
                 and 0 < int(values["port"]) <= 65535
             ):
                 values["port"] = int(values["port"])
+                values.update(group=group.text().strip(), color=color.text())
                 if p:
                     p.update(values)
                 else:
@@ -620,7 +810,36 @@ class Window(QMainWindow):
             if t
             else ""
         )
-        if t:
+        self.tools.setVisible(bool(t))
+        self.tabs.arrange()
+        self.cards()
+        for i in range(self.tabs.count()):
+            session = self.tabs.widget(i)
+            if session:
+                self.tabs.setTabTextColor(
+                    i, QColor(session.profile.get("color", "#41b798"))
+                )
+                color = (
+                    "#4ad49e"
+                    if session.proc
+                    else (
+                        "#f0b660"
+                        if session.status == tr("Verbinde …", "Connecting …")
+                        else "#98a7b5"
+                    )
+                )
+                icon = QPixmap(16, 16)
+                icon.fill(Qt.transparent)
+                painter = QPainter(icon)
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(QColor(color))
+                painter.drawEllipse(3, 3, 10, 10)
+                painter.end()
+                self.tabs.setTabIcon(i, QIcon(icon))
+                self.tabs.setTabToolTip(
+                    i, self.tabs.tabText(i) + " · " + session.status
+                )
+        if t and not QApplication.activeModalWidget():
             t.setFocus()
 
     def retry(self):
@@ -637,7 +856,7 @@ class Window(QMainWindow):
                 self.tabs.setTabText(i, s.strip())
                 self.tabs.setTabToolTip(i, s.strip())
 
-    def script(self):
+    def script(self, prefill=False):
         t = self.tabs.currentWidget()
         if not t or not t.proc:
             return
@@ -646,6 +865,14 @@ class Window(QMainWindow):
         )
         text = QPlainTextEdit()
         text.setMinimumSize(570, 320)
+        if prefill:
+            text.setPlainText(QApplication.clipboard().text())
+        track = QCheckBox(tr("Bash · als Block erfassen", "Bash · capture as block"))
+        track.setChecked(True)
+        if t.history.active:
+            self.notice(tr("Zuerst Erfassung beenden", "Stop current capture first"))
+            return
+        f.addRow(track)
         f.addRow(
             QLabel(
                 tr(
@@ -659,13 +886,178 @@ class Window(QMainWindow):
         f.addRow(b)
         if d.exec() and text.toPlainText().strip():
             code = text.toPlainText()
-            if any(ord(c) < 32 and c != "\n" or 127 <= ord(c) <= 159 for c in code):
+            if any(
+                ord(c) < 32
+                and c not in ("\n\t" if track.isChecked() else "\n")
+                or 127 <= ord(c) <= 159
+                for c in code
+            ):
                 self.notice(
                     tr("Steuerzeichen abgelehnt", "Control characters rejected")
                 )
                 return
-            t.send(code.rstrip("\n") + "\r")
+            if track.isChecked():
+                t.execute(code)
+            else:
+                t.send(code.rstrip("\n") + "\r")
         t.setFocus()
+
+    def tab_menu(self, pos):
+        i = self.tabs.tabAt(pos)
+        if i < 0:
+            return
+        self.tabs.setCurrentIndex(i)
+        menu = QMenu(self)
+        menu.addAction(tr("Umbenennen", "Rename"), lambda: self.rename(i))
+        menu.addAction(tr("Duplizieren", "Duplicate"), self.duplicate)
+        menu.addAction(tr("Schließen", "Close"), lambda: self.close_tab(i))
+        menu.exec(self.tabs.mapToGlobal(pos))
+
+    def duplicate(self):
+        t = self.tabs.currentWidget()
+        if t:
+            self.open(t.profile)
+
+    def split_menu(self):
+        menu = QMenu(self)
+        menu.addAction(
+            tr("Einzelansicht", "Single pane"), lambda: self.split(0, Qt.Horizontal)
+        )
+        for count in range(2, min(4, self.tabs.count()) + 1):
+            for orientation, label in [
+                (Qt.Horizontal, tr("nebeneinander", "side by side")),
+                (Qt.Vertical, tr("übereinander", "stacked")),
+            ]:
+                menu.addAction(
+                    f"{count} {label}", lambda n=count, o=orientation: self.split(n, o)
+                )
+        if self.tabs.count() == 1:
+            menu.addAction(
+                tr("Zweite Sitzung öffnen", "Open second session"), self.duplicate
+            )
+        menu.exec(self.cursor().pos())
+
+    def split(self, count, orientation):
+        self.tabs.mode = count
+        self.tabs.panes.setOrientation(orientation)
+        self.tabs.views = []
+        self.refresh()
+
+    def end_capture(self):
+        self.tabs.currentWidget().history.stop()
+        self.cards()
+
+    def empty_cards(self):
+        self.tabs.currentWidget().history.clear()
+        self.cards()
+
+    def page(self, step):
+        self.tabs.currentWidget().offset += step
+        self.cards()
+
+    def copy_output(self, item):
+        if item.output is not None and item.output:
+            self.copy(item.text())
+        else:
+            self.notice(tr("Keine Ausgabe", "No output"))
+
+    def remove_field(self, t, item, field):
+        t.history.drop(item, field)
+        self.cards()
+
+    def live_labels(self):
+        for item, (label, btn) in self.labels.items():
+            if item.state == "live":
+                label.setText(
+                    label.text().split("    ")[0]
+                    + "    "
+                    + tr("● Läuft", "● Running")
+                    + (" · …" if item.clipped else "")
+                )
+                if btn and item.output is not None:
+                    btn.setText(
+                        tr("⧉  Ausgabe", "⧉  Output") + f"  ·  {len(item.output):,}"
+                    )
+
+    def cards(self, flash=False):
+        self.labels.clear()
+        self.repaint_cards.stop()
+        t = self.tabs.currentWidget()
+        layout = self.cardlayout
+        while layout.count():
+            w = layout.takeAt(0).widget()
+            if w:
+                w.hide()
+                w.deleteLater()
+        self.cardbox.setVisible(bool(t and t.history.items))
+        if not t:
+            return
+        history = t.history
+        self.finish.setVisible(bool(history.active))
+        n = len(history.items)
+        t.offset = max(0, min(max(0, n - 3), t.offset))
+        self.counter.setText(tr("Verlauf", "History") + f"  {n}/10")
+        for index, item in reversed(
+            list(enumerate(history.items))[t.offset : t.offset + 3]
+        ):
+            frame = QFrame()
+            frame.setObjectName("card")
+            frame.setMinimumWidth(90)
+            frame.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            v = QVBoxLayout(frame)
+            v.setContentsMargins(6, 3, 6, 3)
+            v.setSpacing(2)
+            state = {
+                "pending": tr("Start …", "Starting …"),
+                "live": tr("● Läuft", "● Running"),
+                "stopped": tr("Erfassung beendet", "Capture stopped"),
+                "0": tr("✓ Fertig", "✓ Done"),
+            }.get(item.state, "Exit " + item.state)
+            if item.clipped:
+                state += tr(" · gekürzt", " · truncated")
+            title = QLabel(f"  #{n-index}    " + state)
+            title.setStyleSheet("color:#40b999;font-weight:bold;font-size:12px")
+            v.addWidget(title)
+            self.labels[item] = (title, None)
+            for field in ("command", "output"):
+                data = getattr(item, field)
+                if data is None:
+                    continue
+                if field == "command":
+                    text = " ".join(data.split())
+                    caption = "❯  " + (
+                        text if len(text) < 30 else text[:17] + " … " + text[-9:]
+                    )
+                    action = lambda item=item: (
+                        self.copy(item.command) if item.command else None
+                    )
+                else:
+                    caption = tr("⧉  Ausgabe", "⧉  Output") + f"  ·  {len(data):,}"
+                    action = lambda item=item: self.copy_output(item)
+                b = button(caption.replace("&", "&&"), action)
+                if field == "output":
+                    self.labels[item] = (title, b)
+                b.setMinimumWidth(32)
+                b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+                b.setStyleSheet(
+                    "text-align:left;padding:5px;font-family:monospace;font-size:12px"
+                )
+                b.setToolTip(tr("Kopieren", "Copy"))
+                delete = button(
+                    "×",
+                    lambda item=item, field=field: self.remove_field(t, item, field),
+                )
+                delete.setFixedSize(26, 26)
+                delete.setStyleSheet("padding:0")
+                row(v, b, delete)
+            neutral = "QFrame#card {border:1px solid #485b71;border-radius:8px}"
+            frame.setStyleSheet(neutral)
+            if flash and index == 0:
+                frame.setStyleSheet(neutral.replace("#485b71", "#62acff"))
+                timer = QTimer(frame, singleShot=True)
+                timer.timeout.connect(lambda f=frame: f.setStyleSheet(neutral))
+                timer.start(1400)
+            layout.addWidget(frame, 1)
 
     def notice(self, msg):
         self.message.setText(msg)
@@ -675,12 +1067,19 @@ class Window(QMainWindow):
         if t:
             self.copy(t.grab().toImage())
 
+    def tick(self):
+        if not self.expiry.isActive():
+            self.countdown.stop()
+            return
+        self.notice(self.copy_label + f" · {(self.expiry.remainingTime()+999)//1000} s")
+
     def changed(self):
         if (
             self.owned is not None
             and QApplication.clipboard().mimeData() is not self.owned
         ):
             self.expiry.stop()
+            self.notice("")
             self.owned = None
 
     def copy(self, value):
@@ -703,6 +1102,11 @@ class Window(QMainWindow):
         sec = self.cfg.get("seconds", 10)
         if sec:
             self.expiry.start(sec * 1000)
+        self.copy_label = ("Screenshot" if not isinstance(value, str) else "Text") + tr(
+            " kopiert", " copied"
+        )
+        if sec:
+            self.countdown.start(250)
         self.notice(
             ("Screenshot" if not isinstance(value, str) else "Text")
             + tr(" kopiert", " copied")
@@ -731,6 +1135,7 @@ class Window(QMainWindow):
             return
         t.task.cancel()
         self.tabs.removeTab(i)
+        self.refresh()
         t.task.add_done_callback(lambda future: t.deleteLater())
 
     def closeEvent(self, event):
