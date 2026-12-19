@@ -40,3 +40,23 @@ with TemporaryDirectory() as tmp:
     for t in terms:
         assert t.screen.display[0].rstrip() == line
     print("Both sessions retained output and cursor position")
+    a, b = terms
+    assert a.number != b.number and a.tint != b.tint
+    w.tabs.moveTab(0, 1)
+    for direction in (Qt.Horizontal, Qt.Vertical):
+        w.split(2, direction)
+        QTest.qWait(150)
+        for t in (b, a):
+            QTest.mouseClick(t.header, Qt.LeftButton)
+            app.processEvents()
+            assert w.tabs.currentWidget() is t
+            assert t.header.text().startswith(h.tr("AKTIV", "ACTIVE"))
+            assert t.hasFocus()
+            other = b if t is a else a
+            assert not other.header.text().startswith(h.tr("AKTIV", "ACTIVE"))
+            assert t.grab().height() < t.frame.grab().height()
+            QTest.mouseClick(other, Qt.LeftButton)
+            assert w.tabs.currentWidget() is other
+        w.theme()
+    assert a.number == 1 and b.number == 2
+    print("Pane and header focus, stable IDs, themes and capture bounds passed")

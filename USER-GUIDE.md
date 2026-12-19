@@ -27,3 +27,7 @@ Use the pencil to set a group and color or duplicate a profile. Click group head
 ## Multi-factor login
 
 Connect normally. Leave the key field empty for password plus code. SSH keyboard-interactive questions appear separately with masked input. Enter the current authenticator code only when requested. A key passphrase unlocks the local key only. Answers are not saved. Cancel unexpected prompts.
+
+## Active session
+
+The blue tab and border mark the input target. In split view the header also says ACTIVE. Click a header or terminal to switch. Colored session numbers remain stable when moving tabs and may be reused after closing. The dot shows connection status. Screenshots include only the terminal area.

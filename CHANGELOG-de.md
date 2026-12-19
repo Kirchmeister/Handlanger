@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.3
+
+Blauer aktiver Tab und Rahmen, farbige Sitzungsnummern und anklickbare Kopfzeilen in der geteilten Ansicht.
+
 # 0.3.2
 
 Beim Verschieben und Verbreitern von Terminalbereichen bleiben zuvor verdeckte Spalten erhalten. Kurzzeitige Größenänderungen werden gebündelt.

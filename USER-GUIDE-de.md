@@ -27,3 +27,7 @@ Nur am leeren Prompt benutzen, niemals für Passwörter oder bei offenen Rückfr
 ## Mehrstufige Anmeldung
 
 Öffne das Profil wie gewohnt. Für Passwort und Einmalcode lasse das Schlüsselfeld leer. Wenn der Server keyboard-interactive nutzt, erscheinen seine Fragen einzeln und verdeckt. Gib den aktuellen Authenticator-Code erst bei der entsprechenden Frage ein. Eine Schlüsselpassphrase entsperrt nur den lokalen Schlüssel. Die App speichert die Antworten nicht. Brich unerwartete Abfragen ab.
+
+## Aktive Sitzung erkennen
+
+Der blaue Tab und der blaue Rahmen zeigen das Ziel deiner Eingaben. Bei geteilter Ansicht steht zusätzlich AKTIV in der Kopfzeile. Ein Klick in die Kopfzeile oder ins Terminal wechselt die Sitzung. Die farbige Nummer bleibt beim Verschieben erhalten und kann nach dem Schließen wieder vergeben werden. Der kleine Punkt zeigt den Verbindungsstatus. Screenshots enthalten nur die Terminalfläche.

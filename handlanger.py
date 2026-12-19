@@ -1,6 +1,7 @@
-"""Handlanger 0.3.2 — desktop SSH client."""
+"""Handlanger 0.3.3 — desktop SSH client."""
 
 import asyncio
+from PySide6.QtCore import QSize, QRect
 from blocks import History
 from PySide6.QtWidgets import (
     QTabBar,
@@ -188,14 +189,45 @@ class Sessions(QTabBar):
         self.setExpanding(False)
         self.setUsesScrollButtons(True)
         self.setElideMode(Qt.ElideRight)
+        self.setIconSize(QSize(42, 22))
         self.panes = QSplitter()
         self.panes.setChildrenCollapsible(False)
         self.mode = 0
         self.views = []
 
     def addTab(self, t, name):
-        t.hide()
-        self.panes.addWidget(t)
+        used = {self.widget(j).number for j in range(self.count())}
+        t.number = next(n for n in range(1, 11) if n not in used)
+        palette = [
+            "#5ce0bc",
+            "#ffbd63",
+            "#b8a2ff",
+            "#79caff",
+            "#ff91ae",
+            "#cee677",
+            "#e8b3fb",
+            "#89dce9",
+            "#ff9773",
+            "#dddfe3",
+        ]
+        taken = {self.widget(j).tint for j in range(self.count())}
+        tint = t.profile.get("color") or palette[t.number - 1]
+        t.tint = (
+            tint if tint not in taken else next(c for c in palette if c not in taken)
+        )
+        t.frame = QFrame()
+        t.frame.setObjectName("sessionFrame")
+        layout = QVBoxLayout(t.frame)
+        layout.setContentsMargins(3, 3, 3, 3)
+        layout.setSpacing(0)
+        t.header = button("", lambda: t.setFocus())
+        t.header.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        t.header.setFixedHeight(32)
+        t.header.setIconSize(QSize(42, 22))
+        layout.addWidget(t.header)
+        layout.addWidget(t, 1)
+        t.frame.hide()
+        self.panes.addWidget(t.frame)
         i = super().addTab(name)
         self.setTabData(i, t)
         return i
@@ -208,7 +240,7 @@ class Sessions(QTabBar):
 
     def removeTab(self, i):
         t = self.widget(i)
-        t.hide()
+        t.frame.hide()
         self.views = [v for v in self.views if v is not t]
         super().removeTab(i)
 
@@ -227,10 +259,10 @@ class Sessions(QTabBar):
         if views != self.views:
             self.views = views
             for t in pool:
-                t.setVisible(t in views)
+                t.frame.setVisible(t in views)
             self.panes.setSizes(
                 [
-                    1000 if self.panes.widget(i) in views else 0
+                    1000 if self.panes.widget(i) in [v.frame for v in views] else 0
                     for i in range(self.panes.count())
                 ]
             )
@@ -378,9 +410,6 @@ class Terminal(QWidget):
                 )
             else:
                 painter.drawRect(x, y, self.cw - 1, self.ch - 1)
-        if self.win.tabs.currentWidget() is self:
-            painter.setPen(QColor(self.profile.get("color", "#54dbbb")))
-            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
         painter.end()
 
     def focusInEvent(self, event):
@@ -630,7 +659,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.3.2")
+        self.setWindowTitle("Handlanger  •  0.3.3")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -640,7 +669,7 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.3.2"),
+            QLabel("0.3.3"),
             None,
             button("☼", self.theme),
             button(tr("Einstellungen", "Settings"), self.settings),
@@ -731,6 +760,7 @@ class Window(QMainWindow):
         self.cfg["light"] = not self.cfg.get("light")
         self.save()
         self.style_ui()
+        self.refresh()
 
     def style_ui(self):
         bg, panel, fg, accent = (
@@ -743,8 +773,9 @@ class Window(QMainWindow):
         QLabel#brand {{font-size:22px;font-weight:bold;color:{accent};padding:10px}}
         QPushButton,QTabBar::tab,QLineEdit,QComboBox,QSpinBox,QPlainTextEdit {{background:{panel};border:1px solid #536478;border-radius:6px;padding:8px}}
         QPushButton#host {{text-align:left;padding:13px}}
-        QPushButton:hover,QTabBar::tab:selected {{color:{accent};border:1px solid {accent}}}
-        QTabBar::tab {{padding:10px 15px}}
+        QPushButton:hover {{color:{accent};border:1px solid {accent}}}
+        QTabBar::tab {{padding:9px 12px;margin-right:3px}}
+        QTabBar::tab:selected {{color:white;background:#1858b6;border:1px solid #498ff4;font-weight:bold}}
         QFrame,QTabWidget::pane {{border:0}}
         Terminal {{font:12pt "{'Consolas' if os.name=='nt' else 'Monospace'}"}}
         """)
@@ -927,8 +958,34 @@ class Window(QMainWindow):
         for i in range(self.tabs.count()):
             session = self.tabs.widget(i)
             if session:
+                active = session is t
                 self.tabs.setTabTextColor(
-                    i, QColor(session.profile.get("color", "#41b798"))
+                    i,
+                    QColor(
+                        "#ffffff"
+                        if active
+                        else ("#203043" if self.cfg.get("light") else "#e0eaf6")
+                    ),
+                )
+                name = self.tabs.tabText(i)
+                address = session.profile["user"] + "@" + session.profile["host"]
+                session.header.setToolTip(name + " · " + address)
+                label = (
+                    (tr("AKTIV", "ACTIVE") + "   ·   " if active else "")
+                    + name
+                    + "    "
+                    + address
+                )
+                session.header.setText(label.replace("&", "&&"))
+                session.header.setVisible(len(self.tabs.views) > 1)
+                session.header.setStyleSheet(
+                    "text-align:left;padding:3px 8px;border:0;border-radius:0;color:white;font-weight:bold;background:"
+                    + ("#1858b6" if active else "#29394d")
+                )
+                session.frame.setStyleSheet(
+                    "QFrame#sessionFrame {background:"
+                    + ("#428afb" if active else "#29394d")
+                    + ";border:0}"
                 )
                 color = (
                     "#4ad49e"
@@ -939,14 +996,34 @@ class Window(QMainWindow):
                         else "#98a7b5"
                     )
                 )
-                icon = QPixmap(16, 16)
+                icon = QPixmap(42, 22)
                 icon.fill(Qt.transparent)
                 painter = QPainter(icon)
+                painter.setRenderHint(QPainter.Antialiasing)
                 painter.setPen(Qt.NoPen)
+                tint = QColor(session.tint)
+                painter.setBrush(tint)
+                painter.drawRoundedRect(0, 0, 26, 22, 5, 5)
+                painter.setPen(
+                    QColor(
+                        "#091321"
+                        if tint.lightnessF() > 0.55 or tint.green() > 155
+                        else "white"
+                    )
+                )
+                font = QFont()
+                font.setBold(True)
+                font.setPixelSize(13)
+                painter.setFont(font)
+                painter.drawText(
+                    QRect(0, 0, 26, 22), Qt.AlignCenter, str(session.number)
+                )
+                painter.setPen(QColor("#263749"))
                 painter.setBrush(QColor(color))
-                painter.drawEllipse(3, 3, 10, 10)
+                painter.drawEllipse(31, 6, 10, 10)
                 painter.end()
                 self.tabs.setTabIcon(i, QIcon(icon))
+                session.header.setIcon(QIcon(icon))
                 self.tabs.setTabToolTip(
                     i, self.tabs.tabText(i) + " · " + session.status
                 )
@@ -966,6 +1043,7 @@ class Window(QMainWindow):
             if ok and s.strip():
                 self.tabs.setTabText(i, s.strip())
                 self.tabs.setTabToolTip(i, s.strip())
+                self.refresh()
 
     def script(self, prefill=False):
         t = self.tabs.currentWidget()
@@ -1247,7 +1325,7 @@ class Window(QMainWindow):
         t.task.cancel()
         self.tabs.removeTab(i)
         self.refresh()
-        t.task.add_done_callback(lambda future: t.deleteLater())
+        t.task.add_done_callback(lambda future: t.frame.deleteLater())
 
     def closeEvent(self, event):
         tasks = [self.tabs.widget(i).task for i in range(self.tabs.count())]

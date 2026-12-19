@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.3.3
+
+Highlight the active tab and pane in blue. Add stable colored session numbers and clickable split pane headers.
+
 # 0.3.2
 
 Preserve hidden columns across pane resizing and tab changes. Coalesce transient splitter sizes.
