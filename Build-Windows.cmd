@@ -9,5 +9,5 @@ py -3.12 -m venv .buildenv || exit /b 1
 .buildenv\Scripts\python.exe test_operations.py || exit /b 1
 .buildenv\Scripts\python.exe test_blocks.py || exit /b 1
 .buildenv\Scripts\python.exe test_app.py || exit /b 1
-.buildenv\Scripts\python.exe -m PyInstaller --clean --noconfirm --windowed --onedir --collect-all bcrypt --collect-submodules asyncssh --name Handlanger --hidden-import PySide6.QtCore --hidden-import PySide6.QtGui --hidden-import PySide6.QtWidgets handlanger.py || exit /b 1
+.buildenv\Scripts\python.exe -m PyInstaller --clean --noconfirm --windowed --onedir --icon Handlanger.ico --add-data "Handlanger.ico:." --collect-all bcrypt --collect-submodules asyncssh --name Handlanger --hidden-import PySide6.QtCore --hidden-import PySide6.QtGui --hidden-import PySide6.QtWidgets handlanger.py || exit /b 1
 .buildenv\Scripts\python.exe test_packaged.py || exit /b 1

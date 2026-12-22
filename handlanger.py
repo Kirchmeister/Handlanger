@@ -2629,6 +2629,7 @@ class Window(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Handlanger")
+    app.setWindowIcon(QIcon(str(Path(__file__).with_name("Handlanger.ico"))))
     loop = QEventLoop(app)
     asyncio.set_event_loop(loop)
     path = (
@@ -2646,7 +2647,7 @@ if __name__ == "__main__":
     if smoke:
 
         def check_startup():
-            if win.isVisible() and not win.grab().isNull():
+            if win.isVisible() and not win.grab().isNull() and not win.windowIcon().pixmap(32).isNull():
                 Path("startup.ok").touch(exist_ok=False)
             win.close()
 
