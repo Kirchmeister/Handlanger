@@ -12,7 +12,7 @@ Klicke auf **Neue Verbindung**. Gib Name, Host, Benutzer und Port (meist 22) ein
 
 ## Befehlsverlauf testen
 
-1. Warte auf einen leeren Bash-Prompt. Kopiere `uname -a && uptime && free -h && df -h /`. Öffne mit **Strg+Umschalt+V** die Vorschau. Alternativ öffne **Befehl / Skript …** und gib den Text ein.
+1. Warte auf einen leeren Bash-Prompt. Kopiere `uname -a && uptime && free -h && df -h /`. Öffne mit **Strg+Umschalt+V** die Vorschau. Alternativ öffne **Befehl / Skript …** mit derselben Zwischenablage.
 2. Prüfe Zielserver und Inhalt. Lass **Bash · als Block erfassen** aktiv und klicke **Ausführen**. Der Block läuft in der aktuellen Bash. Handlanger blendet die interne Bash-Zeile mit printf und eval bei erkannter Startmarkierung aus und zeigt dein Skript. Im Verlauf der entfernten Shell kann die interne Zeile weiterhin auftauchen. Die Steuermarkierungen trennen Ausgabe und Prompt. Keine Installation auf dem Server.
 3. Klicke oben auf den Befehl für den ursprünglichen Editorinhalt oder auf **Ausgabe** für den aktuellen Text. Die Zahl gibt die erfassten Zeichen inklusive Formatierung an. **Strg+Alt+C** kopiert die jüngste Ausgabe. Das funktioniert auch während einer Rückfrage. Prüfe vor dem Weitergeben, ob die Ausgabe vertrauliche Daten enthält.
 4. Jeder Tab hält zehn Blöcke im Speicher. Die Pfeile verschieben die Ansicht. Das × entfernt eine Hälfte, **Leeren** alle Karten des Tabs. Terminal, Zwischenablage und serverseitiger Verlauf sind davon unabhängig.
@@ -42,7 +42,7 @@ Die Vorschau erscheint nach etwa 0,4 Sekunden. Ein Rechtsklick auf den Eingabebu
 
 ## Geschützt einfügen
 
-Bei erkannten Passwortfragen erscheint ein Schloss. Nutze **Strg+Umschalt+P** auch bei unbekannten verdeckten Eingabefeldern. Ein blauer Cursor und die Uhrzeit bestätigen das Einfügen bis Enter. Ein zweiter Versuch fragt nach. Die Bestätigung sagt nichts über die Annahme durch den Server aus. Ab der geschützten Eingabe wird für den laufenden Block keine weitere Ausgabe gespeichert. **Ablage leeren** entfernt nur den noch aktuellen Handlanger-Inhalt.
+Bei erkannten Passwortfragen erscheint ein Schloss. Nutze **Strg+Umschalt+P** auch bei unbekannten verdeckten Eingabefeldern. Ein blauer Cursor und die Uhrzeit bestätigen das Einfügen bis Enter. Ein zweiter Versuch fragt nach. Die Bestätigung sagt nichts über die Annahme durch den Server aus. Handlanger unterdrückt während der geschützten Eingabe mögliche Echos bis zum ersten Zeilenvorschub nach Enter. Prüfe die Ausgabe vor dem Teilen, da ein Server vertrauliche Daten später erneut ausgeben kann. **Ablage leeren** entfernt nur den noch aktuellen Handlanger-Inhalt.
 
 ## SSH-Schlüssel
 
@@ -91,3 +91,7 @@ Bei Ja/Nein-Fragen ist zuerst **Nein** blau. Tab und Pfeiltasten wechseln die Au
 - **Autorisierte SSH-Schlüssel** liest .ssh/authorized_keys im SFTP-Startverzeichnis der aktiven Sitzung. Prüfe, dass es das Benutzer-Home ist. Wähle eine Zeile anhand des Fingerabdrucks. Prüfe vor dem Entfernen einen alternativen Zugang in einer zweiten Sitzung und lass diese geöffnet. Bestätige erst nach Kontrolle von Konto, Pfad, Zeile und Fingerabdruck. Nur der ausgewählte Eintrag wird entfernt. Der private Schlüssel bleibt lokal. Mehrfache Einträge oder andere Anmeldeverfahren können weiter Zugriff erlauben.
 - **Profile exportieren** schreibt Verbindungsdaten in eine neue JSON-Datei. **Profile importieren** zeigt die Ziele zur Prüfung an. Mit OK fügst du sie hinzu. Namenskonflikte erhalten eine Nummer. Weise private Schlüssel anschließend über den Profilstift neu zu. Prüfe unbekannte Server-Fingerabdrücke unabhängig.
 - **Auf Updates prüfen** vergleicht auf Klick die lokale Version mit der Versionsangabe im README auf GitHub im Zweig main. Über den Link zu Actions erreichst du die Windows-Builds. Eine neue Versionsangabe kann vor dem fertigen Paket erscheinen. Es erfolgt keine automatische Installation.
+
+## 0.7.1
+
+Nach einer geschützten Eingabe setzt Handlanger die Ausgabe ab dem ersten Zeilenwechsel nach Enter fort. Jede Sitzung hat rechts eine eigene Bildlaufleiste. Ziehe die Markierung über den oberen oder unteren Rand hinaus, um weiterzuscrollen. Je größer der Abstand, desto schneller scrollt das Terminal. **Befehl / Skript** übernimmt wie **Strg+Umschalt+V** die Zwischenablage. Prüfe den Text vor dem Bestätigen. Der Fokus liegt auf **Ausführen**. Enter bestätigt den Dialog. Klicke zum Bearbeiten in den Text.

@@ -17,6 +17,8 @@ class Block:
     clipped: bool = False
     protected: bool = False
 
+    submitted: bool = False
+
     def append(self, data):
         if self.output is not None and not self.protected:
             room = LIMIT - len(self.output)
@@ -87,6 +89,12 @@ class History:
             if self.active and self.active.state == "pending":
                 self.pending.append(s)
                 return
+            if self.active and self.active.protected:
+                # Discard potential echo, including fragmented data after Enter.
+                if not self.active.submitted or "\n" not in s:
+                    return
+                s = "\r\n" + s.split("\n", 1)[1]
+                self.active.protected = self.active.submitted = False
             visible.append(s)
             if self.active and self.active.state == "live":
                 self.active.append(s)
@@ -135,6 +143,6 @@ class History:
                     )
                 self.active.state = "live"
             else:
-                self.active.state = "stopped" if self.active.protected else state
+                self.active.state = state
                 self.active = None
         return "".join(visible) + data

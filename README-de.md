@@ -1,10 +1,10 @@
 [English](README.md) · [Deutsch](README-de.md)
 
-# Handlanger 0.7.0 · Windows-Vorschau
+# Handlanger 0.7.1 · Windows-Vorschau
 
 SSH für den Desktop mit bis zu zehn Sitzungen. Du prüfst Skripte selbst und kannst Text oder ein Bild des aktuellen Terminals kopieren. Es gibt keine KI-Anbindung.
 
-KI-Profil in zwei Längen, Explorer-Schaltflächen, eindeutige Dialogauswahl, Rückfrage bei laufender Erfassung und Warnung bei Passworteingabe. Unter Extras findest du Übertragungsverlauf, autorisierte SSH-Schlüssel, Profilimport und -export sowie eine manuelle Versionsprüfung.
+Nach einer geschützten Eingabe setzt Handlanger die Ausgabe ab dem ersten Zeilenwechsel nach Enter fort. Jede Sitzung hat rechts eine eigene Bildlaufleiste. Ziehe die Markierung über den oberen oder unteren Rand hinaus, um weiterzuscrollen. Je größer der Abstand, desto schneller scrollt das Terminal. **Befehl / Skript** übernimmt wie **Strg+Umschalt+V** die Zwischenablage. Prüfe den Text vor dem Bestätigen. Der Fokus liegt auf **Ausführen**. Enter bestätigt den Dialog. Klicke zum Bearbeiten in den Text.
 
 [Installation](INSTALLATION-de.md) · [Bedienung](USER-GUIDE-de.md) · [Sicherheit](SECURITY-de.md) · [Ausblick](ROADMAP-de.md) · [Änderungen](CHANGELOG-de.md)
 

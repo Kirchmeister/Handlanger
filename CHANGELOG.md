@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.7.1
+
+After protected input, capture resumes at the first line feed following Enter. Each terminal has a scrollbar. Drag a selection above or below the pane to scroll faster with increasing distance. **Command / script** loads the clipboard like **Ctrl+Shift+V**. Review the text before confirming. **Execute** has focus and Enter confirms. Click the text to edit it.
+
 # 0.7.0
 
 Two AI profile lengths, Explorer buttons, highlighted dialog choices, capture confirmation and a password prompt guard. Tools includes transfer history, authorized SSH keys, profile import and export and a manual version check.

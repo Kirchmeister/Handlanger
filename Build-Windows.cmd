@@ -5,6 +5,7 @@ py -3.12 -m venv .buildenv || exit /b 1
 .buildenv\Scripts\python.exe -m pip install -r requirements.txt "pyinstaller>=6.15,<7" || exit /b 1
 .buildenv\Scripts\python.exe test_mfa.py || exit /b 1
 .buildenv\Scripts\python.exe test_resize.py || exit /b 1
+.buildenv\Scripts\python.exe test_terminal.py || exit /b 1
 .buildenv\Scripts\python.exe test_tips.py || exit /b 1
 .buildenv\Scripts\python.exe test_operations.py || exit /b 1
 .buildenv\Scripts\python.exe test_blocks.py || exit /b 1

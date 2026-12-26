@@ -28,7 +28,7 @@ with TemporaryDirectory() as tmp:
             if all(
                 t.isVisible()
                 and not t.resize_timer.isActive()
-                and t.screen.columns == max(2, (t.width() - 20) // t.cw)
+                and t.screen.columns == max(2, (t.width() - 20 - t.bar.width()) // t.cw)
                 for t in terms
             ):
                 return

@@ -1,11 +1,11 @@
-"""Handlanger 0.7.0 — desktop SSH client."""
+"""Handlanger 0.7.1 — desktop SSH client."""
 
 import asyncio
 from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QHeaderView
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtCore import QUrl, QDir, QObject, QEvent
 
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 import operations as ops
 import re
 from datetime import datetime
@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSplitter,
     QScrollArea,
+    QScrollBar,
     QLineEdit,
     QInputDialog,
     QMessageBox,
@@ -581,6 +582,13 @@ class Sessions(QTabBar):
 class PaneScreen(pyte.HistoryScreen):
     """Preserve off-screen columns during resize and scrollback navigation."""
 
+    scrolled = 0
+
+    def index(self):
+        if self.cursor.y == (self.margins.bottom if self.margins else self.lines - 1):
+            self.scrolled += 1
+        super().index()
+
     def after_event(self, event):
         # pyte truncates scrollback after paging. Keep only its cursor update.
         super().after_event(
@@ -616,6 +624,13 @@ class Terminal(QWidget):
         self.echo_timer = QTimer(self, singleShot=True)
         self.echo_timer.timeout.connect(self.echo_timeout)
         self.offset = 0
+        self.bar = QScrollBar(Qt.Vertical, self)
+        self.bar.setFocusPolicy(Qt.NoFocus)
+        self.bar.setRange(0, 0)
+        self.bar.valueChanged.connect(lambda _: self.update())
+        self.drag_timer = QTimer(self, interval=40)
+        self.drag_timer.timeout.connect(self.drag_step)
+        self.drag_pos = None
         self.setMinimumSize(160, 90)
         self.saved_column = None
         self.resize_timer = QTimer(self, singleShot=True)
@@ -641,6 +656,8 @@ class Terminal(QWidget):
         self.update()
 
     def resizeEvent(self, event):
+        width = self.bar.sizeHint().width()
+        self.bar.setGeometry(self.width() - width, 0, width, self.height())
         # Ignore transient splitter geometry while Qt moves panes.
         if self.isVisible():
             self.resize_timer.start(100)
@@ -652,7 +669,7 @@ class Terminal(QWidget):
     def apply_size(self):
         if not self.isVisible() or self.isMinimized() or self.window().isMinimized():
             return
-        cols, lines = max(2, (self.width() - 20) // self.cw), max(
+        cols, lines = max(2, (self.width() - 20 - self.bar.width()) // self.cw), max(
             2, (self.height() - 16) // self.ch
         )
         # pyte normally discards the first rows even when the bottom is empty.
@@ -661,6 +678,7 @@ class Terminal(QWidget):
             return
         if lines < s.lines:
             shift = max(0, s.cursor.y - lines + 1)
+            s.scrolled += shift
             for i in range(shift):
                 s.history.top.append(s.buffer[i])
             visible = [s.buffer[i + shift] for i in range(lines)]
@@ -677,6 +695,8 @@ class Terminal(QWidget):
         s.lines = lines
         s.cursor.x = min(logical_x, cols - 1)
         s.dirty.update(range(lines))
+        self.sync_history()
+        self.stop_drag()
         self.update()
         if self.proc:
             self.proc.change_terminal_size(cols, lines)
@@ -687,8 +707,9 @@ class Terminal(QWidget):
         painter.fillRect(self.rect(), QColor("#090f18"))
         s = self.screen
         lo, hi = sorted(self.selection) if self.selection else (-1, -1)
+        first = self.bar.value()
         for y in range(s.lines):
-            for x, cell in list(s.buffer[y].items()):
+            for x, cell in list(self.row_at(first + y).items()):
                 if x >= s.columns:
                     continue
 
@@ -705,12 +726,12 @@ class Terminal(QWidget):
                 if cell.reverse:
                     fg, bg = bg, fg
                 left, top = 10 + x * self.cw, 8 + y * self.ch
-                if lo <= y * s.columns + x <= hi:
+                if lo <= (first + y) * s.columns + x <= hi:
                     bg = "#315689"
                 painter.fillRect(left, top, self.cw, self.ch, QColor(bg))
                 painter.setPen(QColor(fg))
                 painter.drawText(left, top + self.ch - 5, cell.data)
-        if not s.cursor.hidden:
+        if first == self.bar.maximum() and not s.cursor.hidden:
             x, y = 10 + s.cursor.x * self.cw, 8 + s.cursor.y * self.ch
             c = QColor("#5caeff" if self.flashed else "#59e2a7")
             painter.setPen(c)
@@ -742,6 +763,7 @@ class Terminal(QWidget):
     def echo_timeout(self):
         if self.history.active and self.history.active.state == "pending":
             self.stream.feed(self.history.flush_pending())
+            self.sync_history()
             self.history.stop()
             self.update()
             if self.win.tabs.currentWidget() is self:
@@ -757,6 +779,7 @@ class Terminal(QWidget):
         self.saved_column = None
         active = self.history.active
         self.stream.feed(self.history.feed(data))
+        self.sync_history()
         if not self.history.active or self.history.active.state != "pending":
             self.echo_timer.stop()
         cursor = self.screen.cursor
@@ -764,7 +787,8 @@ class Terminal(QWidget):
             self.screen.buffer[cursor.y][x].data
             for x in range(min(cursor.x, self.screen.columns))
         )
-        if not self.pasted:
+        block = self.history.active
+        if not self.pasted and not (block and block.protected):
             self.locked = bool(
                 re.search(
                     r"(?i)(password|passwort|passphrase|kennwort|verification code|bestätigungscode|einmalcode|authenticator|\bpin\b|\botp\b)[^:]{0,90}[:：]\s*$",
@@ -780,37 +804,81 @@ class Terminal(QWidget):
                 self.win.repaint_cards.start(200)
         self.update()
 
-    def point(self, e):
+    def sync_history(self):
+        # Keep pyte at the live cursor. Only the view moves through history.
         s = self.screen
-        return min(
-            s.lines - 1, max(0, int(e.position().y() - 8) // self.ch)
-        ) * s.columns + min(
-            s.columns - 1, max(0, int(e.position().x() - 10) // self.cw)
-        )
+        top = len(s.history.top)
+        old = self.bar.maximum()
+        pos = self.bar.value()
+        lost = max(0, old + s.scrolled - top)
+        s.scrolled = 0
+        if lost:
+            shift = lost * s.columns
+            self.start = max(0, self.start - shift)
+            if self.selection:
+                self.selection = (tuple(max(0, i - shift) for i in self.selection)
+                                  if max(self.selection) >= shift else None)
+        self.bar.setPageStep(s.lines)
+        self.bar.setRange(0, top)
+        follow = pos == old and self.drag_pos is None and not self.bar.isSliderDown()
+        self.bar.setValue(top if follow else max(0, pos - lost))
+
+    def row_at(self, index):
+        history = self.screen.history.top
+        return history[index] if index < len(history) else self.screen.buffer[index - len(history)]
+
+    def point(self, pos):
+        s = self.screen
+        y = min(s.lines - 1, max(0, (pos.y() - 8) // self.ch))
+        x = min(s.columns - 1, max(0, (pos.x() - 10) // self.cw))
+        return (self.bar.value() + y) * s.columns + x
 
     def mousePressEvent(self, e):
         if e.button() == Qt.RightButton:
             self.paste()
-        else:
-            self.start = self.point(e)
+        elif e.button() == Qt.LeftButton:
+            self.drag_pos = e.position().toPoint()
+            self.start = self.point(self.drag_pos)
             self.selection = None
             self.update()
 
     def mouseMoveEvent(self, e):
-        if e.buttons() & Qt.LeftButton:
-            self.selection = (self.start, self.point(e))
+        if self.drag_pos is not None and e.buttons() & Qt.LeftButton:
+            self.drag_pos = e.position().toPoint()
+            self.selection = (self.start, self.point(self.drag_pos))
+            if 0 <= self.drag_pos.y() < self.height():
+                self.drag_timer.stop()
+            elif not self.drag_timer.isActive():
+                self.drag_timer.start()
             self.update()
 
-    def wheelEvent(self, e):
-        (self.screen.prev_page if e.angleDelta().y() > 0 else self.screen.next_page)()
-        self.selection = None
+    def drag_step(self):
+        y = self.drag_pos.y()
+        distance = -y if y < 0 else y - self.height() + 1
+        speed = min(self.screen.lines, 1 + distance // self.ch)
+        self.bar.setValue(self.bar.value() + (-speed if y < 0 else speed))
+        self.selection = (self.start, self.point(self.drag_pos))
         self.update()
+
+    def stop_drag(self):
+        self.drag_timer.stop()
+        self.drag_pos = None
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.stop_drag()
+
+    def hideEvent(self, e):
+        self.stop_drag()
+        super().hideEvent(e)
+
+    def wheelEvent(self, e):
+        self.bar.wheelEvent(e)
 
     def send(self, data):
         if not data or not self.proc:
             return
-        while self.screen.history.bottom:
-            self.screen.next_page()
+        self.bar.setValue(self.bar.maximum())
         self.proc.stdin.write(data)
         self.selection = None
         self.update()
@@ -857,14 +925,14 @@ class Terminal(QWidget):
         if mod & CTRL and mod & SHIFT and key == K.Key_V:
             self.win.script(True)
             return
-        if self.locked:
-            self.protect()
         if mod & CTRL and mod & Qt.AltModifier and key == K.Key_C:
             if self.history.items:
                 self.win.copy_output(self.history.items[0])
             return
         if mod & CTRL and key == K.Key_C:
             if mod & SHIFT:
+                if self.history.active and self.history.active.protected:
+                    self.history.active.submitted = True
                 self.send(chr(3))
                 return
             if not self.selection:
@@ -877,19 +945,19 @@ class Terminal(QWidget):
                 return
             a, b = sorted(self.selection)
             n = self.screen.columns
-            lines = self.screen.display
-            self.win.copy(
-                "\n".join(
-                    lines[i][
-                        a % n if i == a // n else 0 : b % n + 1 if i == b // n else n
-                    ].rstrip()
-                    for i in range(a // n, b // n + 1)
-                )
-            )
+            lines = []
+            for i in range(a // n, b // n + 1):
+                row = self.row_at(i)
+                left = a % n if i == a // n else 0
+                right = b % n + 1 if i == b // n else n
+                lines.append("".join(row[x].data for x in range(left, right)).rstrip())
+            self.win.copy("\n".join(lines))
             return
         if mod & CTRL and (key == K.Key_V or (key == K.Key_P and mod & SHIFT)):
             self.paste(key == K.Key_P)
             return
+        if self.locked:
+            self.protect()
         if mod & CTRL and not mod & Qt.AltModifier and 65 <= key <= 90:
             self.send(chr(key - 64))
             return
@@ -910,6 +978,8 @@ class Terminal(QWidget):
             K.Key_PageDown: "\x1b[6~",
         }
         if key in (K.Key_Return, K.Key_Enter):
+            if self.history.active and self.history.active.protected:
+                self.history.active.submitted = True
             self.pasted = self.locked = False
             self.stamp = ""
             self.win.indicator(self)
@@ -1019,7 +1089,7 @@ class Window(QMainWindow):
         self.profiles = self.cfg.setdefault("profiles", [])
         if self.cfg.get("lang"):
             de = self.cfg["lang"] == 1
-        self.setWindowTitle("Handlanger  •  0.7.0")
+        self.setWindowTitle("Handlanger  •  0.7.1")
         self.resize(1210, 760)
         root = QWidget()
         self.setCentralWidget(root)
@@ -1038,7 +1108,7 @@ class Window(QMainWindow):
         row(
             layout,
             title,
-            QLabel("0.7.0"),
+            QLabel("0.7.1"),
             None,
             self.tools_button,
             local_button("KI-Profil", "AI profile", self.profile_dialog),
@@ -1065,7 +1135,7 @@ class Window(QMainWindow):
             panel,
             self.info,
             local_button("Neu verbinden", "Reconnect", self.retry),
-            local_button("Befehl / Skript …", "Command / script …", self.script),
+            local_button("Befehl / Skript …", "Command / script …", lambda: self.script(True)),
             button("▣  Screenshot", self.shot),
         )
         self.tabs = Sessions()
@@ -1151,15 +1221,15 @@ class Window(QMainWindow):
         # A release can point at its featured tip. First use always starts at 1.
         featured = {}
         first = (
-            featured.get("0.7.0", 0)
-            if startup and previous and previous != "0.7.0"
+            featured.get("0.7.1", 0)
+            if startup and previous and previous != "0.7.1"
             else 0
         )
         dialog = Tips(self, first)
         dialog.adjustSize()
         dialog.move(self.geometry().center() - dialog.rect().center())
         dialog.exec()
-        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.7.0")
+        self.cfg.update(tips=dialog.auto.isChecked(), tip_version="0.7.1")
         self.save()
         dialog.deleteLater()
 
@@ -2306,10 +2376,11 @@ class Window(QMainWindow):
             )
         )
         f.addRow(text)
-        safe_default(b)
-        text.setFocus()
-        b.button(QDialogButtonBox.Ok).setText(tr("Ausführen", "Execute"))
         f.addRow(b)
+        execute = b.button(QDialogButtonBox.Ok)
+        execute.setText(tr("Ausführen", "Execute"))
+        execute.setDefault(True)
+        execute.setFocus()
         accepted = d.exec()
         d.deleteLater()
         if accepted and text.toPlainText().strip():
@@ -2392,6 +2463,7 @@ class Window(QMainWindow):
         t = self.tabs.currentWidget()
         t.stream.feed(t.history.flush_pending())
         t.history.stop()
+        t.sync_history()
         t.update()
         self.cards()
 

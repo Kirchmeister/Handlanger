@@ -1,5 +1,9 @@
 [English](CHANGELOG.md) · [Deutsch](CHANGELOG-de.md)
 
+# 0.7.1
+
+Nach einer geschützten Eingabe setzt Handlanger die Ausgabe ab dem ersten Zeilenwechsel nach Enter fort. Jede Sitzung hat rechts eine eigene Bildlaufleiste. Ziehe die Markierung über den oberen oder unteren Rand hinaus, um weiterzuscrollen. Je größer der Abstand, desto schneller scrollt das Terminal. **Befehl / Skript** übernimmt wie **Strg+Umschalt+V** die Zwischenablage. Prüfe den Text vor dem Bestätigen. Der Fokus liegt auf **Ausführen**. Enter bestätigt den Dialog. Klicke zum Bearbeiten in den Text.
+
 # 0.7.0
 
 KI-Profil in zwei Längen, Explorer-Schaltflächen, eindeutige Dialogauswahl, Rückfrage bei laufender Erfassung und Warnung bei Passworteingabe. Unter Extras findest du Übertragungsverlauf, autorisierte SSH-Schlüssel, Profilimport und -export sowie eine manuelle Versionsprüfung.

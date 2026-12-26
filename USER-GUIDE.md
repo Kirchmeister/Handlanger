@@ -12,7 +12,7 @@ Click **New connection**. Enter a name, host, user and port (usually 22). Leave 
 
 ## Test command history
 
-1. At an empty Bash prompt, copy `uname -a && uptime && free -h && df -h /`. Press **Ctrl+Shift+V** for a preview or type into **Command / script …**.
+1. At an empty Bash prompt, copy `uname -a && uptime && free -h && df -h /`. Press **Ctrl+Shift+V** for a preview or click **Command / script …** for the same preview.
 2. Verify the destination and text. Keep **Bash · capture as block** enabled and click **Execute**. Handlanger shows the original script when it recognizes the start marker. The internal printf and eval line may still appear in remote shell history. Nothing is installed on the server.
 3. Click the command for the original editor text or **Output** for the current result. The number counts characters including formatting. **Ctrl+Alt+C** copies the newest output, including while a question is pending. Check for secrets before sharing.
 4. Each tab holds ten blocks in memory. Arrows navigate them. × removes one half and **Clear** removes all cards in that tab. Terminal contents, clipboard and remote history are independent.
@@ -42,7 +42,7 @@ The preview appears after about 0.4 seconds. Right-click a command to scroll its
 
 ## Protected paste
 
-Recognized password prompts show a lock. Press **Ctrl+Shift+P** for other hidden inputs. A blue cursor flash and a timestamp confirm a paste locally. The time stays until Enter. Pasting twice requires confirmation. This does not confirm server acceptance. Further output in the current block is excluded from capture after protected input. **Clear clipboard** removes only the current Handlanger copy.
+Recognized password prompts show a lock. Press **Ctrl+Shift+P** for other hidden inputs. A blue cursor flash and a timestamp confirm a paste locally. The time stays until Enter. Pasting twice requires confirmation. This does not confirm server acceptance. Possible echo is suppressed until the first line feed after Enter. Review output before sharing as a server can print sensitive data later. **Clear clipboard** removes only the current Handlanger copy.
 
 ## SSH keys
 
@@ -91,3 +91,7 @@ Yes/no prompts start with **No** highlighted in blue. Tab and arrow keys change 
 - **Authorized SSH keys** reads .ssh/authorized_keys in the active SFTP starting directory. Verify this is the account home. Select a row by fingerprint. Before removal, test alternative access in a second session and keep it open. Check the account, path, line and fingerprint before confirming. Only the selected entry is removed. Local private keys stay intact. Other entries or login methods may still grant access.
 - **Export profiles** writes connection details to a new JSON file. **Import profiles** previews the destinations. Click OK to append them. Duplicate names receive a number. Reassign private keys with the profile pencil. Independently verify unknown host fingerprints.
 - **Check for updates** compares your local version to the GitHub main branch README on request. The Actions link leads to Windows builds. A version may appear before its package is ready. No automatic installation takes place.
+
+## 0.7.1
+
+After protected input, capture resumes at the first line feed following Enter. Each terminal has a scrollbar. Drag a selection above or below the pane to scroll faster with increasing distance. **Command / script** loads the clipboard like **Ctrl+Shift+V**. Review the text before confirming. **Execute** has focus and Enter confirms. Click the text to edit it.
